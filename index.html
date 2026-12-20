@@ -374,7 +374,7 @@ function renderCalendar(){const now=kstDate(),year=now.getUTCFullYear(),month=no
  const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
  $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?md(ms)+' (오늘)':mdw(ms);
   return `<div class="event" style="border-left-color:${c};background:${hexA(c,.13)}"><b style="color:${c}">${esc(label)}</b><span title="${esc(e.title)}">${e.all_day?'':esc(hm(ms))+'&nbsp; '}${esc(e.title)}</span></div>`}).join('')
-  :`<p class="empty">${data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'🔒 내 일정이 잠겨 있습니다 · 위의 캘린더 배지를 눌러 비밀번호를 입력하세요.':'내 일정이 아직 연결되지 않았습니다 · 캘린더 배지를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
+  :`<p class="empty">${PUBLIC_MODE&&data&&data.calendar&&data.calendar.locked&&!data.calendar.unlocked?'🔒 내 일정이 잠겨 있습니다 · 위의 캘린더 배지를 눌러 비밀번호를 입력하세요.':data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'🔒 내 일정이 잠겨 있습니다 · 위의 캘린더 배지를 눌러 비밀번호를 입력하세요.':'내 일정이 아직 연결되지 않았습니다 · 캘린더 배지를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
 const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
 function renderExhibitions(rows=[]){$('exhibitBadge').textContent=rows.some(r=>r.sample)?'SAMPLE':(rows[0]&&rows[0].source)||'';
  $('exhibitionRows').innerHTML=rows.slice(0,4).map(r=>{const pal=TONES[r.palette]?r.palette:'blue',c=TONES[pal],n=ddayN(r.end);
