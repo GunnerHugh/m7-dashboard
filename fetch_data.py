@@ -646,13 +646,15 @@ def fetch_exhibitions(cfg, now, previous=None, force=False):
     timeout = cfg.get("request_timeout", 12)
     every = max(900, int(cfg.get("exhibition_refresh_seconds", 21600)))
     last = previous.get("fetched_at")
-    if not force and last and previous.get("rows"):
+    enabled = cfg.get("exhibition_venues")
+    wanted = {v[0] for v in VENUES if not isinstance(enabled, list) or v[0] in enabled}
+    known = {x.get("id") for x in previous.get("sources") or []}
+    if not force and last and previous.get("rows") and wanted <= known:      # a newly added venue → read now
         try:
             if (now - datetime.fromisoformat(last)).total_seconds() < every:
                 return previous
         except ValueError:
             pass
-    enabled = cfg.get("exhibition_venues")
     venues = [v for v in VENUES if not isinstance(enabled, list) or v[0] in enabled]
     if cfg.get("exhibition_source", "seoul") == "seoul":
         venues.append(("seoul", "서울 열린데이터광장", venue_seoul(cfg)))
