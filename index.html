@@ -4,192 +4,156 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light"><title>M7 Dashboard</title>
 <style>
-/* ── Theme tokens ─────────────────────────────────────────── */
-:root[data-theme="dark"]{color-scheme:dark;--bg:#151a35;--mesh1:#1c5068;--mesh2:#5b2c66;--mesh3:#262b55;--mesh4:#3a2350;
- --glass:rgba(52,58,96,.50);--glass-end:rgba(36,40,72,.32);--edge:rgba(255,255,255,.13);--line:rgba(255,255,255,.10);--highlight:rgba(255,255,255,.20);
- --text:#f4f6fc;--muted:#aab2cb;--faint:rgba(200,208,230,.42);--accent:#ffb547;--blue:#4fb3ff;--green:#34c77b;
- --soft:rgba(255,255,255,.06);--panel:rgba(255,255,255,.05);--selected:rgba(255,255,255,.14);--shadow:0 18px 40px rgba(5,8,25,.25);--danger:#ff9aa6;--holiday:#ff6b7d;--today-ring:rgba(255,255,255,.22);
- --clear:rgba(255,255,255,.06);--clear-end:rgba(255,255,255,.015);--spec:rgba(255,255,255,.12);--edge-glass:rgba(255,255,255,.24);--rim:rgba(255,255,255,.42);
- --blob1:rgba(59,130,246,.55);--blob2:rgba(168,85,247,.50);--blob3:rgba(20,184,166,.45);--blob4:rgba(244,114,182,.32)}
-:root[data-theme="light"]{color-scheme:light;--bg:#eef1f8;--mesh1:#cfe4f6;--mesh2:#e7dcf6;--mesh3:#f9e4d6;--mesh4:#dfe8fb;
- --glass:rgba(255,255,255,.66);--glass-end:rgba(255,255,255,.44);--edge:rgba(255,255,255,.95);--line:rgba(60,80,120,.10);--highlight:rgba(255,255,255,1);
- --text:#1d2433;--muted:#5d6880;--faint:rgba(90,104,130,.45);--accent:#f39a1e;--blue:#2f9be8;--green:#22a463;
- --soft:rgba(70,90,130,.06);--panel:rgba(255,255,255,.55);--selected:rgba(70,90,140,.10);--shadow:0 14px 34px rgba(80,100,150,.12);--danger:#c23a4d;--holiday:#e0364c;--today-ring:rgba(47,155,232,.22);
- --clear:rgba(255,255,255,.30);--clear-end:rgba(255,255,255,.10);--spec:rgba(255,255,255,.60);--edge-glass:rgba(255,255,255,.80);--rim:rgba(255,255,255,1);
- --blob1:rgba(96,165,250,.45);--blob2:rgba(244,114,182,.34);--blob3:rgba(251,191,36,.32);--blob4:rgba(52,211,153,.28)}
-*{box-sizing:border-box}
+/* Monochrome + one: black/white with a single mint field. No glass, no gradients, no emoji. */
+:root[data-theme="light"]{color-scheme:light;--bg:#fff;--ink:#0b0b0b;--muted:#6e6e6e;--faint:#b4b4b4;--line:#e7e7e7;--rule:#0b0b0b;
+ --field:#b8f5d0;--field-ink:#0b0b0b;--field-muted:rgba(11,11,11,.58);--field-line:rgba(11,11,11,.16);--mint:#0b0b0b;--today-bg:#0b0b0b;--today-ink:#fff;
+ --holiday:#e5484d;--danger:#d92d3a;--ok:#0a7d4b;--soft:#f3f3f3;--modal:#fff;--scrim:rgba(0,0,0,.35)}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0a0a0a;--ink:#f1f1f1;--muted:#8d8d8d;--faint:#4d4d4d;--line:#202020;--rule:#f1f1f1;
+ --field:#111;--field-ink:#f1f1f1;--field-muted:#8d8d8d;--field-line:#262626;--mint:#b8f5d0;--today-bg:#b8f5d0;--today-ink:#0a0a0a;
+ --holiday:#ff6b6f;--danger:#ff6b6f;--ok:#b8f5d0;--soft:#171717;--modal:#121212;--scrim:rgba(0,0,0,.6)}
+*{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Apple SD Gothic Neo","Segoe UI",sans-serif;color:var(--text);
- --mesh:radial-gradient(ellipse at 0% 95%,var(--mesh1),transparent 55%),radial-gradient(ellipse at 100% 75%,var(--mesh2),transparent 55%),
- radial-gradient(ellipse at 20% 0%,var(--mesh3),transparent 60%),radial-gradient(ellipse at 75% 30%,var(--mesh4),transparent 55%),var(--bg);
- background:var(--mesh);
- min-height:100vh;font-size:clamp(12px,.9vw,20px);-webkit-font-smoothing:antialiased}
-button,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
-button:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:3px}button:disabled{opacity:.45;cursor:wait}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"SF Pro Display","Apple SD Gothic Neo","Segoe UI",sans-serif;
+ font-size:clamp(12px,.88vw,19px);line-height:1.4;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}button:disabled{opacity:.45;cursor:wait}
 [hidden]{display:none!important}
-.glass{border:1px solid var(--edge);background:linear-gradient(150deg,var(--glass),var(--glass-end));box-shadow:inset 0 1px 0 var(--highlight),var(--shadow)}
-/* Real-glass mode (default ON): near-clear pane + frosted backdrop + specular sheen + bright rim.
-   Static colour blobs sit behind the cards so the refraction is visible. Toggle off in the footer if the Mac runs hot. */
-body.blur{background:radial-gradient(circle at 17% 34%,var(--blob1),transparent 24%),radial-gradient(circle at 58% 74%,var(--blob2),transparent 26%),
- radial-gradient(circle at 86% 26%,var(--blob3),transparent 22%),radial-gradient(circle at 36% 104%,var(--blob4),transparent 30%),var(--mesh)}
-.blur .glass{background:linear-gradient(135deg,var(--spec) 0%,rgba(255,255,255,0) 38%),linear-gradient(160deg,var(--clear),var(--clear-end));
- border-color:var(--edge-glass);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
- box-shadow:inset 0 1px 0 var(--rim),inset 1px 0 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(255,255,255,.06),var(--shadow)}
-.blur .rain-box,.blur .agenda,.blur .wx-loc{background:rgba(255,255,255,.04)}
-:root[data-theme="light"] .blur .rain-box,:root[data-theme="light"] .blur .agenda{background:rgba(255,255,255,.28)}
-/* ── Layout ───────────────────────────────────────────────── */
-#root{height:100vh;padding:3.4vh 3.2vw 1.4vh;display:flex;flex-direction:column;gap:2.4vh}
-header{display:flex;align-items:center;justify-content:space-between;gap:2vw;min-height:11vh}
-.clock-group{display:flex;align-items:center;gap:1.6vw}
-.clock-button{display:flex;align-items:baseline;gap:.3vw;padding:0;border-radius:10px;text-align:left}
-#clock{font-size:clamp(58px,5.4vw,118px);font-weight:700;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1}
-#seconds{font-size:clamp(16px,1.15vw,26px);font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums;width:1.6em}
-#date{font-size:clamp(18px,1.5vw,32px);font-weight:700;letter-spacing:-.01em}
-.summary{margin-top:.9vh;display:inline-flex;align-items:center;gap:.5em;font-size:.95em;padding:.45em .9em;border-radius:12px}
-.status-dot{width:.5em;height:.5em;border-radius:50%;background:var(--accent);display:inline-block}
-.status-dot.ok{background:var(--green)}
-.header-right{display:flex;align-items:center;gap:.8vw;flex-wrap:wrap;justify-content:flex-end}
-.chip{display:inline-flex;align-items:center;gap:.6em;padding:.75em 1.2em;border-radius:999px;font-size:.95em;font-weight:600;letter-spacing:.01em;white-space:nowrap}
-.segmented{display:flex;gap:2px;padding:4px;border-radius:999px}
-.segmented button{font-size:.78em;font-weight:700;letter-spacing:.06em;padding:.6em 1.05em;border-radius:999px;color:var(--muted)}
-.segmented button[aria-pressed="true"]{background:var(--selected);color:var(--text);box-shadow:inset 0 1px 0 var(--highlight)}
-.mini-cal{display:inline-flex;flex-direction:column;width:1.55em;height:1.55em;border-radius:.3em;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);flex-shrink:0}
-.mini-cal::before{content:"";height:28%;background:#f0484a}
-.mini-cal b{flex:1;display:grid;place-items:center;color:#222;font-size:.62em;font-weight:700;line-height:1}
-.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2.6vh 1.6vw;flex:1;min-height:0}
-.card{border-radius:22px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
-.card-head{display:flex;align-items:center;gap:.8vw;padding:1.5vh 1.3vw;border-bottom:1px solid var(--line);flex-shrink:0}
-.card-head h2{margin:0;font-size:clamp(15px,1.3vw,28px);font-weight:700;letter-spacing:.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card-head .aside{margin-left:auto;font-size:.8em;color:var(--muted);white-space:nowrap}
-.ico{width:clamp(28px,2.2vw,46px);height:clamp(28px,2.2vw,46px);border-radius:24%;display:grid;place-items:center;font-size:clamp(16px,1.25vw,26px);flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
-.ico.weather{background:linear-gradient(160deg,#5fb6ff,#2f7de1)}.ico.art{background:linear-gradient(160deg,#f6efe2,#d9cbb1)}.ico.sport{background:linear-gradient(160deg,#4fd77f,#21a556)}
-.ico.cal{background:#fff;flex-direction:column;display:flex;overflow:hidden}.ico.cal::before{content:"";height:26%;width:100%;background:#f0484a}
-.ico.cal b{flex:1;display:grid;place-items:center;color:#222;font-size:.78em;font-weight:500}
-.card-body{flex:1;min-height:0;padding:1.6vh 1.3vw;display:flex;flex-direction:column}
-.empty{padding:2vh .3vw;color:var(--muted);font-size:.95em;line-height:1.7}.tiny{font-size:.78em;color:var(--muted)}
-/* ── Weather (two locations) ─────────────────────────────── */
-.wx2{display:grid;grid-template-columns:1fr 1fr;gap:1.2vw;flex:1;min-height:0}
-.wx-loc{display:flex;flex-direction:column;min-width:0;min-height:0;border-radius:16px;padding:1.2vh .9vw;border:1px solid var(--line)}
-.wx-name{font-size:.95em;font-weight:700;color:var(--muted);display:flex;justify-content:space-between;gap:.5em}
-.wx-name small{font-weight:500;color:var(--faint);white-space:nowrap}
-.wx-now{display:flex;align-items:baseline;gap:.5vw;margin:.4vh 0 .2vh}
-.wx-now .temperature{font-size:clamp(34px,3vw,68px)}
-.wx-now i{font-style:normal;font-size:clamp(22px,1.8vw,40px)}
-.wx-line{font-size:.9em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wx-line b{font-weight:600;color:var(--text)}
-.wx-chart{position:relative;flex:1;min-height:3.6vh;margin:.8vh .2vw .4vh}
-.wx-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.slots{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line);padding-top:.9vh}
-.slot{text-align:center;min-width:0}
-.slot small{display:block;font-size:.78em;color:var(--muted)}.slot.now small{color:var(--accent);font-weight:700}
-.slot i{display:block;font-style:normal;font-size:1.05em;margin:.3vh 0 .1vh}
-.slot b{display:block;font-size:1.05em;font-weight:700}
-.slot em{display:block;font-style:normal;font-size:.72em;color:var(--blue)}
-.head-btn{margin-left:auto;font-size:.78em;font-weight:700;color:var(--muted);padding:.45em .8em;border-radius:999px;border:1px solid var(--line);background:var(--soft);white-space:nowrap}
-.head-btn+.head-btn{margin-left:0}
-.card-head .aside+.head-btn{margin-left:.7vw}
+.g{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.13em;flex:none}
+/* Layout */
+#root{height:100vh;padding:3.2vh 3vw 1.6vh;display:flex;flex-direction:column;gap:2.6vh}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:2vw}
+.clock-group{display:flex;align-items:flex-end;gap:2.2vw}
+.clock-button{display:flex;align-items:flex-start;gap:.35vw;text-align:left;border-radius:6px}
+#clock{font-size:clamp(64px,6.4vw,140px);font-weight:600;letter-spacing:-.055em;line-height:.82}
+#seconds{font-size:clamp(14px,1.05vw,22px);font-weight:500;color:var(--faint);width:1.6em;margin-top:.15em}
+.today-block{padding-bottom:.2vh}
+#date{font-size:clamp(18px,1.45vw,30px);font-weight:600;letter-spacing:-.02em}
+.summary{margin-top:.6vh;display:inline-flex;align-items:center;gap:.5em;font-size:1em;color:var(--muted)}
+.summary:hover{color:var(--ink)}
+.status-dot{width:.45em;height:.45em;border-radius:50%;background:var(--faint);display:inline-block}.status-dot.ok{background:var(--ok)}
+.header-right{display:flex;align-items:center;gap:1.6vw;font-size:.92em;color:var(--muted);padding-bottom:.4vh}
+.segmented{display:flex;gap:1.1em}
+.segmented button{color:var(--muted);padding:.2em 0;border-bottom:1.5px solid transparent}
+.segmented button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:.5em;white-space:nowrap}
+#calendarSync:hover{color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3.2vh 2.6vw;flex:1;min-height:0}
+.card{display:flex;flex-direction:column;min-height:0;border-top:2px solid var(--rule)}
+.card.field{border-top:0;background:var(--field);color:var(--field-ink);border-radius:4px;padding:0 1.4vw}
+.card-head{display:flex;align-items:baseline;gap:.9vw;padding:1.3vh 0 1.1vh;flex-shrink:0}
+.card-head h2{margin:0;font-size:clamp(15px,1.25vw,26px);font-weight:650;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-head .aside{margin-left:auto;font-size:.86em;color:var(--muted);white-space:nowrap}
+.field .card-head .aside,.field .head-btn{color:var(--field-muted)}
+.head-btn{margin-left:auto;font-size:.86em;color:var(--muted);white-space:nowrap;padding:.2em 0}
+.head-btn:hover{color:var(--ink)}.field .head-btn:hover{color:var(--field-ink)}
+.head-btn+.head-btn{margin-left:0}.card-head .aside+.head-btn{margin-left:1.1vw}
+.card-body{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:1.2vh}
+.empty{padding:1.6vh 0;color:var(--muted);font-size:.98em;line-height:1.7}.tiny{font-size:.82em;color:var(--muted)}
 .spin{display:inline-block;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-button.summary{cursor:pointer;color:inherit}
-/* ── Weather (legacy single) ─────────────────────────────── */
-.wx-top{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:1.6vw;flex:1;min-height:0}
-.temperature{font-size:clamp(44px,3.9vw,86px);font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
-.wx-copy{color:var(--muted);font-size:1.05em;margin:.7vh 0 1.6vh}
-.rain-box{border-radius:14px;padding:1.1vh 1vw;background:var(--panel);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--highlight)}
-.rain-box div:first-child{font-size:.98em}
-.gauge{height:6px;border-radius:9px;background:var(--soft);margin-top:1vh;overflow:hidden}.gauge span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#2f9be8,#4fd0ff)}
-.chart-wrap{position:relative;display:flex;flex-direction:column;min-height:0}
-.chart-labels{display:flex;justify-content:space-between;font-size:.85em;color:var(--muted)}
-.chart-box{position:relative;flex:1;min-height:6vh;margin:.6vh .4vw}
-.chart-box svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.pt{position:absolute;width:.85em;height:.85em;border-radius:50%;transform:translate(-50%,-50%);border:2px solid #fff;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
-.pt.y{background:var(--blue)}.pt.t{background:var(--accent)}
-.hourly{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);margin-top:1.4vh;padding-top:1.3vh}
-.hour{text-align:center;border-right:1px solid var(--line)}.hour:last-child{border:0}
-.hour small{display:block;color:var(--muted);font-size:.9em}
-.hour strong{display:block;margin-top:.6vh;font-size:clamp(16px,1.3vw,28px);font-weight:700;letter-spacing:-.01em}
-.hour strong i{font-style:normal;font-size:.85em;margin-right:.25em}
-/* ── Calendar ─────────────────────────────────────────────── */
-.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:1.2vw;flex:1;min-height:0}
-.month-grid{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;align-content:stretch;text-align:center;height:100%}
-.weekday{font-size:.9em;color:var(--muted);display:flex;align-items:center;justify-content:center}
-.day{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.12em;position:relative;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+/* Weather */
+.wx2{display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:0}
+.wx-loc{display:flex;flex-direction:column;min-height:0;padding-right:1.4vw}
+.wx-loc+.wx-loc{padding:0 0 0 1.4vw;border-left:1px solid var(--field-line)}
+.wx-name{font-size:.98em;font-weight:600;display:flex;justify-content:space-between;gap:.5em}
+.wx-name small{font-weight:400;color:var(--field-muted);white-space:nowrap}
+.wx-now{display:flex;align-items:center;gap:.6vw;margin:.2vh 0 0}
+.wx-now .temperature{font-size:clamp(54px,4.9vw,108px);font-weight:600;letter-spacing:-.06em;line-height:1;color:var(--mint)}
+:root[data-theme="light"] .wx-now .temperature{color:var(--field-ink)}
+.wx-now .g{font-size:clamp(26px,2.1vw,46px);stroke-width:1.3}
+.wx-line{font-size:.92em;color:var(--field-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wx-line b{font-weight:600;color:var(--field-ink)}
+.wx-chart{position:relative;flex:1;min-height:3.4vh;margin:1vh 0 .6vh}
+.wx-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.pt{position:absolute;width:.6em;height:.6em;border-radius:50%;transform:translate(-50%,-50%)}
+.pt.y{background:var(--field-muted);opacity:.6}.pt.t{background:var(--mint);box-shadow:0 0 0 3px var(--field)}
+:root[data-theme="light"] .pt.t{background:var(--field-ink)}
+.slots{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--field-line);padding-top:.9vh}
+.slot{text-align:center}
+.slot small{display:block;font-size:.8em;color:var(--field-muted)}.slot.now small{color:var(--field-ink);font-weight:650}
+.slot .g{display:block;margin:.5vh auto .3vh;font-size:1.15em}
+.slot b{display:block;font-size:1.06em;font-weight:600}
+.slot em{display:block;font-style:normal;font-size:.74em;color:var(--field-muted)}
+/* Calendar */
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2vw;flex:1;min-height:0}
+.month-grid{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;text-align:center;height:100%}
+.weekday{font-size:.82em;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.06em;position:relative}
 .day.other{color:var(--faint)}
-.weekday.sun,.day.sun .num,.day.holiday .num{color:var(--holiday)}.day.holiday .dots{display:none}.day.other.sun .num,.day.other.holiday .num{color:var(--holiday);opacity:.45}
-:root[data-theme="dark"] .day.today.holiday .num,:root[data-theme="dark"] .day.today.sun .num,:root[data-theme="light"] .day.today.holiday .num,:root[data-theme="light"] .day.today.sun .num{color:var(--holiday)}
-.day .hname{position:absolute;top:calc(50% + 1.02em);font-size:.5em;line-height:1;color:var(--holiday);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;opacity:.9}
-.cal-nav{display:flex;align-items:center;gap:4px;margin-left:.8vw}.cal-nav button{width:1.9em;height:1.9em;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--muted);font-weight:700;display:grid;place-items:center;line-height:1}
-.cal-nav button#calToday{width:auto;padding:0 .8em;border-radius:999px;font-size:.78em}.cal-nav button:hover{color:var(--text)}
-.day .num{width:2.1em;height:2.1em;display:grid;place-items:center;border-radius:50%}
-.day.today .num{background:var(--today-ring);box-shadow:inset 0 0 0 1.5px var(--edge);font-weight:700;color:var(--text)}
-:root[data-theme="light"] .day.today .num{color:#1e74c4}
-.dots{display:flex;gap:3px;height:5px;position:absolute;bottom:2%}.dot{width:5px;height:5px;border-radius:50%}
-.agenda{border-radius:16px;padding:1.4vh 1vw;background:var(--panel);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--highlight);display:flex;flex-direction:column;gap:.9vh;min-height:0;overflow:hidden}
-.agenda h3{margin:0 0 .4vh;font-size:1.08em;font-weight:700}
-.event{display:flex;align-items:center;gap:.8em;padding:.95vh .8vw;border-radius:10px;border:1px solid var(--line);border-left:4px solid;min-width:0;font-size:1em}
-.event b{font-weight:600;white-space:nowrap}.event span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-/* ── Exhibitions ──────────────────────────────────────────── */
+.day .num{width:2em;height:2em;display:grid;place-items:center;border-radius:50%}
+.day.today .num{background:var(--today-bg);color:var(--today-ink)!important;font-weight:650}
+.weekday.sun,.day.sun .num,.day.holiday .num{color:var(--holiday)}.day.holiday .dots{display:none}
+.day.other.sun .num,.day.other.holiday .num{opacity:.45}
+.day .hname{position:absolute;top:calc(50% + 1.02em);font-size:.5em;line-height:1;color:var(--holiday);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;gap:3px;height:4px;position:absolute;bottom:4%}.dot{width:4px;height:4px;border-radius:50%}
+.cal-nav{display:flex;align-items:center;gap:.9em;margin-left:.4vw;font-size:.95em}
+.cal-nav button{color:var(--muted);line-height:1;padding:.1em .2em;font-size:1.15em}.cal-nav button:hover{color:var(--ink)}
+.cal-nav button#calToday{font-size:.82em;border-bottom:1px solid currentColor;padding:0}
+.agenda{display:flex;flex-direction:column;min-height:0;overflow:hidden;border-left:1px solid var(--line);padding-left:2vw}
+.agenda h3{margin:.2vh 0 1vh;font-size:.86em;font-weight:500;color:var(--muted)}
+.event{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:baseline;gap:.9em;padding:1.05vh 0;border-bottom:1px solid var(--line)}
+.event:last-child{border:0}
+.event .d{font-size:.86em;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:.5em}
+.event .d i{width:.5em;height:.5em;border-radius:50%;display:inline-block}
+.event .d.is-today{color:var(--ink);font-weight:650}
+.event .t{font-weight:600;white-space:nowrap}
+.event .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Exhibitions */
 .rows{flex:1;display:flex;flex-direction:column;justify-content:space-around;min-height:0}
-.row{display:flex;align-items:center;gap:1vw;padding:.7vh 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
-.thumb{width:clamp(34px,5vh,60px);height:clamp(34px,5vh,60px);border-radius:9px;flex-shrink:0;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);background:linear-gradient(130deg,#a7b6cc 0 45%,#4c6182 45% 65%,#dbc8bd 65%)}
-.thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.thumb.violet{background:linear-gradient(30deg,#453f72 0 40%,#aaa0d1 40% 64%,#d5c6d1 64%)}
-.thumb.peach{background:radial-gradient(circle at 70% 30%,#f4d4af 0 25%,transparent 26%),linear-gradient(125deg,#ba7c68,#5e626c)}
-.thumb.green{background:linear-gradient(60deg,#537d78 0 40%,#bbd3bb 40% 64%,#e1cdaa 64%)}
-.thumb.blue{background:linear-gradient(150deg,#1d3557 0 35%,#4f86c6 35% 60%,#a8d0f0 60%)}
-.row-copy{flex:1;min-width:0}
-.row-copy strong{display:block;font-size:1.12em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row-copy small{display:block;color:var(--muted);font-size:.95em;margin-top:.35vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.until{color:var(--muted);white-space:nowrap;font-size:.98em;display:flex;align-items:center;gap:.45em}
-.pill{font-size:.88em;font-weight:700;padding:.28em .65em;border-radius:8px;white-space:nowrap}
-:root[data-theme="dark"] .pill.tone{background:var(--c);color:#fff}
-:root[data-theme="light"] .pill.tone{background:var(--cs);color:var(--c)}
-.pill.today{background:var(--green);color:#fff}
-/* ── Sports ───────────────────────────────────────────────── */
-.match{display:grid;grid-template-columns:minmax(10.4em,.8fr) minmax(0,1.1fr) auto auto auto minmax(0,1.1fr) auto;align-items:center;gap:.6vw;padding:.95vh 0;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:1.1vw;padding:.8vh 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.thumb{width:clamp(40px,6vh,72px);height:clamp(40px,6vh,72px);border-radius:2px;flex-shrink:0;overflow:hidden;background:var(--soft)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.9)}
+.row-copy{flex:1}
+.row-copy strong{display:block;font-size:1.1em;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-copy small{display:block;color:var(--muted);font-size:.92em;margin-top:.3vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.until{text-align:right;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:.2vh}
+.until .dd{font-size:1.35em;font-weight:600;letter-spacing:-.03em}
+.until small{font-size:.84em;color:var(--muted)}
+/* Fixtures */
+.match{display:grid;grid-template-columns:minmax(8.6em,.7fr) minmax(0,1.1fr) auto auto auto minmax(0,1.1fr) minmax(7.5em,auto);align-items:center;gap:.7vw;padding:1vh 0;border-bottom:1px solid var(--line)}
 .match:last-child{border:0}
-.league{justify-self:start;font-size:.78em;font-weight:700;letter-spacing:.02em;padding:.35em .8em;border-radius:999px;border:1px solid var(--edge);background:var(--soft);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-:root[data-theme="light"] .league{border-color:var(--line)}
-.team-name{font-size:1.1em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team-name.home{text-align:right}
-.versus{font-size:.85em;color:var(--muted)}
-.team{width:clamp(24px,1.9vw,40px);height:clamp(24px,1.9vw,40px);border-radius:50%;display:grid;place-items:center;font-size:.62em;font-weight:800;overflow:hidden;background:var(--soft)}
+.league{font-size:.78em;font-weight:600;color:var(--muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team-name{font-size:1.06em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team-name.home{text-align:right}
+.versus{font-size:.8em;color:var(--faint)}
+.team{width:clamp(24px,1.85vw,38px);height:clamp(24px,1.85vw,38px);border-radius:50%;display:grid;place-items:center;font-size:.6em;font-weight:700;overflow:hidden;background:var(--soft)}
 .team img{width:100%;height:100%;object-fit:contain}
 .team.has-img{background:none;box-shadow:none!important;overflow:visible}
-.team.has-img img{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.18))}
-.when{justify-self:end;color:var(--muted);white-space:nowrap;font-size:.98em;display:flex;align-items:center;gap:.4em;font-variant-numeric:tabular-nums}
-.match .note{grid-column:2/8;justify-self:end;color:var(--muted);font-size:.95em}
-/* ── Calendar connect modal ──────────────────────────────── */
-#calModal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(8,10,25,.45)}
-.modal{width:min(980px,92vw);max-height:90vh;overflow:auto;border-radius:24px;padding:3vh 2.2vw;display:grid;grid-template-columns:1fr 1.1fr;gap:2vw}
-:root[data-theme="dark"] .modal{background:linear-gradient(160deg,rgba(40,46,82,.96),rgba(28,32,60,.96))}
-:root[data-theme="light"] .modal{background:linear-gradient(160deg,rgba(255,255,255,.97),rgba(244,246,252,.97))}
-.modal h2{margin:0 0 1.2vh;font-size:1.45em}.modal h3{margin:1.6vh 0 .8vh;font-size:1em}
-.modal ol{margin:0;padding-left:1.3em;line-height:1.75;color:var(--muted);font-size:.95em}.modal ol b{color:var(--text)}
-.modal label{display:block;font-size:.82em;color:var(--muted);margin:1.2vh 0 .4vh}
-.modal input,.modal select{width:100%;font:inherit;color:inherit;padding:.75em .9em;border-radius:12px;border:1px solid var(--line);background:var(--soft)}
+:root[data-theme="dark"] .team.has-img{background:#ececec;padding:3px;overflow:hidden}
+.when{justify-self:end;text-align:right;white-space:nowrap;font-size:.92em;color:var(--muted)}
+.when b{display:block;color:var(--ink);font-weight:600;font-size:1.02em}
+.when .now{color:var(--ink);font-weight:650;background:var(--field);padding:.05em .45em;border-radius:2px}
+:root[data-theme="dark"] .when .now{background:var(--mint);color:#0a0a0a}
+.match .note{grid-column:2/8;justify-self:end;color:var(--muted);font-size:.92em}
+/* Calendar connect modal */
+#calModal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:var(--scrim)}
+.modal{position:relative;width:min(980px,92vw);max-height:90vh;overflow:auto;border-radius:6px;padding:3.4vh 2.4vw;display:grid;grid-template-columns:1fr 1.1fr;gap:2.4vw;background:var(--modal);border:1px solid var(--line)}
+.modal h2{margin:0 0 1.2vh;font-size:1.6em;font-weight:650;letter-spacing:-.02em}.modal h3{margin:1.8vh 0 .8vh;font-size:1em;font-weight:650}
+.modal ol{margin:0;padding-left:1.3em;line-height:1.75;color:var(--muted);font-size:.95em}.modal ol b{color:var(--ink)}
+.modal label{display:block;font-size:.84em;color:var(--muted);margin:1.2vh 0 .4vh}
+.modal input,.modal select{width:100%;padding:.75em .9em;border-radius:4px;border:1px solid var(--line);background:var(--bg);font-size:16px}
 .modal input[type=color]{padding:.2em;height:2.6em}
+.modal code{font-size:.92em;overflow-wrap:anywhere}
 .form-row{display:grid;grid-template-columns:1.4fr 1fr .6fr;gap:.8vw}
-.btn{padding:.8em 1.2em;border-radius:12px;font-weight:700;background:var(--soft);border:1px solid var(--line)}
-.btn.primary{background:var(--blue);color:#fff;border-color:transparent}
+.btn{padding:.8em 1.3em;border-radius:4px;font-weight:600;border:1px solid var(--ink);min-height:44px}
+.btn.primary{background:var(--ink);color:var(--bg)}
 .btn-row{display:flex;gap:.6vw;margin-top:1.6vh;flex-wrap:wrap}
 .cal-item{display:flex;align-items:center;gap:.7em;padding:.8vh 0;border-bottom:1px solid var(--line);font-size:.92em}
-.cal-item i{width:.7em;height:.7em;border-radius:50%;flex-shrink:0}.cal-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-item i{width:.6em;height:.6em;border-radius:50%;flex-shrink:0}.cal-item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cal-item small{color:var(--muted)}.cal-item button{font-size:.85em;color:var(--danger);padding:.3em .6em}
-#calResult{min-height:1.4em;margin-top:1.2vh;font-size:.9em}
-.ok-text{color:var(--green)}
-.modal-close{position:absolute;top:2vh;right:2vw;font-size:1.4em;color:var(--muted)}
-/* ── Footer / night ───────────────────────────────── */
-.footer{display:flex;justify-content:space-between;gap:15px;font-size:.72em;color:var(--faint);min-height:16px}
-.footer button{font-size:inherit;padding:0;color:var(--faint)}.error{color:var(--danger)!important}
-.eyebrow{font-size:.78em;letter-spacing:.14em;font-weight:700;color:var(--muted)}
-#demoNotice{position:fixed;bottom:1.2vh;left:50%;transform:translateX(-50%);font-size:11px;padding:.4em 1em;border-radius:999px;color:var(--muted)}
+#calResult,#calPwResult{min-height:1.4em;margin-top:1.2vh;font-size:.92em}
+.ok-text{color:var(--ok)}:root[data-theme="light"] .ok-text{color:#0a7d4b}
+.modal-close{position:absolute;top:2.2vh;right:1.8vw;font-size:1.3em;color:var(--muted)}
+/* Footer / night */
+.footer{display:flex;justify-content:space-between;gap:15px;font-size:.74em;color:var(--muted);min-height:16px}
+.error{color:var(--danger)!important}
+#demoNotice{position:fixed;bottom:1.3vh;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted)}
 body.night-mode{background:#000;color-scheme:dark;overflow:hidden}
 #nightScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
-#nightClock{padding:20px;color:#303030;font-size:clamp(72px,11vw,210px);font-weight:250;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums;border-radius:12px;-webkit-tap-highlight-color:transparent}
+#nightClock{padding:20px;color:#303030;font-size:clamp(72px,11vw,210px);font-weight:250;letter-spacing:-.045em;line-height:1;border-radius:12px;-webkit-tap-highlight-color:transparent}
 #nightClock:focus-visible{outline:1px solid #383838;outline-offset:8px}
 html.cursor-idle,html.cursor-idle *{cursor:none!important}
-/* ── Smaller screens (non-M7) ────────────────────────────── */
-@media(max-width:1099px),(max-height:640px){#root{height:auto;min-height:100vh;padding:20px}.grid{grid-template-columns:1fr;grid-template-rows:none}.card{min-height:360px}header{flex-direction:column;align-items:flex-start}.header-right{justify-content:flex-start}.devices{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:640px){.wx-top,.cal-layout{grid-template-columns:1fr}.match{grid-template-columns:auto 1fr auto auto auto 1fr}.when{grid-column:1/-1;justify-self:start}}
+@media(max-width:1099px),(max-height:640px){#root{height:auto;min-height:100vh;padding:20px 16px}.grid{grid-template-columns:1fr;grid-template-rows:none}.card{min-height:360px}header{flex-direction:column;align-items:flex-start}.header-right{flex-wrap:wrap}}
+@media(max-width:640px){.cal-layout,.wx2{grid-template-columns:1fr}.agenda{border:0;padding:0}.wx-loc+.wx-loc{border:0;padding:1.6vh 0 0;border-top:1px solid var(--field-line)}.match{grid-template-columns:auto 1fr auto auto auto 1fr}.when{grid-column:1/-1;justify-self:start;text-align:left}.modal{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -197,30 +161,30 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
  <header>
   <div class="clock-group">
    <button class="clock-button" id="clockToggle" type="button" aria-label="야간 시계 모드로 전환" title="시계를 누르면 야간 모드로 전환합니다"><time id="clock">--:--</time><span id="seconds">--</span></button>
-   <div><div id="date">----. --. -- (-)</div><button type="button" class="summary glass" id="summaryBox" title="누르면 날씨를 지금 업데이트합니다"><span id="summaryIcon">🌤️</span><span id="summary">오늘의 날씨를 기다리는 중</span><i class="status-dot" id="statusDot"></i></button></div>
+   <div class="today-block"><div id="date">----. --. -- (-)</div><button type="button" class="summary" id="summaryBox" title="누르면 날씨를 지금 업데이트합니다"><span id="summaryIcon"></span><span id="summary">오늘의 날씨를 기다리는 중</span><i class="status-dot" id="statusDot"></i></button></div>
   </div>
   <div class="header-right">
-   <div class="segmented glass" id="themeButtons" aria-label="테마"><button data-mode="auto" aria-pressed="true">AUTO</button><button data-mode="light" aria-pressed="false">LIGHT</button><button data-mode="dark" aria-pressed="false">DARK</button></div>
-   <button type="button" class="chip glass" id="calendarSync" title="캘린더 연결 관리"><span class="mini-cal"><b id="miniCalDay">--</b></span><span id="calendarSyncText">APPLE CALENDAR · 미연동</span></button>
-   <span class="chip glass">SEOUL KST · M7 DASHBOARD</span>
+   <div class="segmented" id="themeButtons" aria-label="테마"><button data-mode="auto" aria-pressed="true">Auto</button><button data-mode="light" aria-pressed="false">Light</button><button data-mode="dark" aria-pressed="false">Dark</button></div>
+   <button type="button" class="chip" id="calendarSync" title="캘린더 연결 관리"><span id="calendarSyncText">캘린더 미연동</span></button>
+   <span class="chip">서울</span>
   </div>
  </header>
  <section class="grid" id="dashboard" aria-label="대시보드">
-  <article class="card glass"><div class="card-head"><span class="ico weather" id="wxIcon">⛅</span><h2>WEATHER</h2><span class="aside" id="wxUpdated"></span><button type="button" class="head-btn" id="wxRefresh" title="지금 업데이트"><span id="wxSpin">↻</span> 업데이트</button></div><div class="card-body" id="weather"><p class="empty">날씨 수집 대기 중<br>연결 후 자동으로 표시됩니다.</p></div></article>
-  <article class="card glass"><div class="card-head"><span class="ico cal"><b id="calIconDay">--</b></span><h2 id="calTitle">APPLE CALENDAR</h2><span class="cal-nav"><button type="button" id="calPrev" aria-label="이전 달">‹</button><button type="button" id="calNext" aria-label="다음 달">›</button><button type="button" id="calToday" hidden>이번 달</button></span><button type="button" class="head-btn" data-open-cal="personal">＋ 캘린더 연결</button></div><div class="card-body"><div class="cal-layout"><div class="month-grid" id="monthGrid"></div><div class="agenda"><h3>오늘 &amp; 다가오는 일정</h3><div id="eventList" style="display:flex;flex-direction:column;gap:.9vh;min-height:0"></div></div></div></div></article>
-  <article class="card glass"><div class="card-head"><span class="ico art">🏛️</span><h2>ART EXHIBITIONS · 최근 미술 전시</h2><span class="aside" id="exhibitBadge"></span></div><div class="card-body"><div class="rows" id="exhibitionRows"><p class="empty">전시 목록을 불러오는 중</p></div></div></article>
-  <article class="card glass"><div class="card-head"><span class="ico sport">🏆</span><h2>SPORTS SCHEDULE</h2><span class="aside" id="sportsAside">14일 · KST</span><button type="button" class="head-btn" style="margin-left:.6vw" data-open-cal="sports">＋</button></div><div class="card-body"><div class="rows" id="sportsRows"></div></div></article>
+  <article class="card field"><div class="card-head"><h2>Weather</h2><span class="aside" id="wxUpdated"></span><button type="button" class="head-btn" id="wxRefresh" title="지금 업데이트"><span id="wxSpin">↻</span> 새로고침</button></div><div class="card-body" id="weather"><p class="empty">날씨 수집 대기 중<br>연결 후 자동으로 표시됩니다.</p></div></article>
+  <article class="card"><div class="card-head"><h2 id="calTitle">Calendar</h2><span class="cal-nav"><button type="button" id="calPrev" aria-label="이전 달">‹</button><button type="button" id="calNext" aria-label="다음 달">›</button><button type="button" id="calToday" hidden>이번 달</button></span><button type="button" class="head-btn" data-open-cal="personal">캘린더 연결</button></div><div class="card-body"><div class="cal-layout"><div class="month-grid" id="monthGrid"></div><div class="agenda"><h3>다가오는 일정</h3><div id="eventList" style="display:flex;flex-direction:column;min-height:0"></div></div></div></div></article>
+  <article class="card"><div class="card-head"><h2>Exhibitions</h2><span class="aside" id="exhibitBadge"></span></div><div class="card-body"><div class="rows" id="exhibitionRows"><p class="empty">전시 목록을 불러오는 중</p></div></div></article>
+  <article class="card"><div class="card-head"><h2>Fixtures</h2><span class="aside" id="sportsAside">14일 · KST</span><button type="button" class="head-btn" data-open-cal="sports">추가</button></div><div class="card-body"><div class="rows" id="sportsRows"></div></div></article>
  </section>
- <footer class="footer"><span id="dataStatus">캐시 확인 중</span><span><span id="wakeStatus">화면 유지 확인 중</span> · <button id="blurToggle" aria-pressed="false">유리 블러 OFF</button></span></footer>
+ <footer class="footer"><span id="dataStatus">캐시 확인 중</span><span id="wakeStatus">화면 유지 확인 중</span></footer>
 </main>
-<div id="calModal" hidden role="dialog" aria-modal="true" aria-labelledby="calModalTitle"><div class="modal glass" style="position:relative">
+<div id="calModal" hidden role="dialog" aria-modal="true" aria-labelledby="calModalTitle"><div class="modal">
  <button type="button" class="modal-close" id="calClose" aria-label="닫기">✕</button>
  <div><h2 id="calModalTitle">캘린더 연결</h2>
   <p class="tiny" style="margin:0 0 1vh">Apple 캘린더의 <b>공개 캘린더 링크</b>(webcal://…)를 붙여 넣으면 바로 연결됩니다. 스포츠·팀 일정 구독 주소(.ics)도 같은 방법으로 추가합니다.</p>
-  <h3>📱 iPhone</h3><ol><li><b>캘린더</b> 앱 → 아래 <b>캘린더</b></li><li>연결할 캘린더 옆 <b>ⓘ</b></li><li><b>공개 캘린더</b> 켜기 → <b>링크 공유…</b> → <b>복사</b></li><li>AirDrop·메모·메시지로 이 Mac에 보낸 뒤 오른쪽에 붙여넣기</li></ol>
-  <h3>💻 Mac 캘린더 앱</h3><ol><li>왼쪽 목록의 캘린더에서 <b>우클릭 → 공유 설정…</b></li><li><b>공개 캘린더</b> 체크 → 주소 옆 복사</li><li>오른쪽 <b>붙여넣기</b> 버튼 → <b>연결하기</b></li></ol>
+  <h3>iPhone</h3><ol><li><b>캘린더</b> 앱 → 아래 <b>캘린더</b></li><li>연결할 캘린더 옆 <b>ⓘ</b></li><li><b>공개 캘린더</b> 켜기 → <b>링크 공유…</b> → <b>복사</b></li><li>AirDrop·메모·메시지로 이 Mac에 보낸 뒤 오른쪽에 붙여넣기</li></ol>
+  <h3>Mac 캘린더 앱</h3><ol><li>왼쪽 목록의 캘린더에서 <b>우클릭 → 공유 설정…</b></li><li><b>공개 캘린더</b> 체크 → 주소 옆 복사</li><li>오른쪽 <b>붙여넣기</b> 버튼 → <b>연결하기</b></li></ol>
   <p class="tiny" style="margin-top:1.4vh">링크를 아는 사람은 일정을 볼 수 있습니다. 주소는 이 Mac의 config.json에만 저장되고 화면·GitHub에는 노출되지 않습니다.</p></div>
- <div><div id="calUnlockBox" hidden><h3 style="margin-top:0">🔒 내 일정 잠금 해제</h3>
+ <div><div id="calUnlockBox" hidden><h3 style="margin-top:0">내 일정 잠금 해제</h3>
   <p class="tiny" id="calLockInfo">공개 사이트의 개인 일정은 암호화되어 있습니다. GitHub에 설정한 비밀번호를 넣으면 <b>이 브라우저에서만</b> 보이고, 다음부터 자동으로 열립니다.</p>
   <label for="calPw">비밀번호</label><input id="calPw" type="password" autocomplete="current-password">
   <div class="btn-row"><button type="button" class="btn" id="calLockBtn">잠그기</button><button type="button" class="btn primary" id="calUnlockBtn">잠금 해제</button></div>
@@ -231,11 +195,11 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
   <div class="form-row"><div><label for="calName">이름</label><input id="calName" maxlength="40" placeholder="예: 내 일정, SPURS"></div>
    <div><label for="calKind">종류</label><select id="calKind"><option value="personal">내 일정</option><option value="sports">스포츠 경기</option></select></div>
    <div><label for="calColor">색</label><input id="calColor" type="color" value="#2f9be8"></div></div>
-  <div class="btn-row"><button type="button" class="btn" id="calPaste">📋 붙여넣기</button><button type="button" class="btn primary" id="calAdd">연결하기</button></div>
+  <div class="btn-row"><button type="button" class="btn" id="calPaste">붙여넣기</button><button type="button" class="btn primary" id="calAdd">연결하기</button></div>
   <div id="calResult" role="status" aria-live="polite"></div></div>
   <h3>연결된 캘린더</h3><div id="calList"><p class="tiny">불러오는 중…</p></div></div>
 </div></div>
-<div id="demoNotice" class="glass" hidden>PUBLIC DEMO · 모든 데이터는 예시입니다</div>
+<div id="demoNotice" hidden>공개 데모 · 모든 데이터는 예시입니다</div>
 <section id="nightScreen" hidden aria-label="야간 시계"><button id="nightClock" type="button" aria-label="야간 시계 · 누르면 대시보드로 돌아갑니다">--:--</button></section>
 <script>
 'use strict';
@@ -253,7 +217,19 @@ function mdw(ms){return `${md(ms)} (${WD[kstDate(ms).getUTCDay()]})`}
 function hm(ms){const k=kstDate(ms);return pad(k.getUTCHours())+':'+pad(k.getUTCMinutes())}
 function timeText(s){const ms=Date.parse(s);return mdw(ms)+' '+hm(ms)}
 function ddayN(s){return Math.round((Date.parse(s.slice(0,10))-Date.parse(dayKey()))/86400000)}
-function wxIcon(code,hour){if(code==null||!Number.isFinite(+code))return '';const night=hour!=null&&(hour<7||hour>=18);code=+code;if(code===0)return night?'🌙':'☀️';if(code<=2)return night?'☁️':'🌤️';if(code===3)return '☁️';if(code===45||code===48)return '🌫️';if(code>=71&&code<=77||code===85||code===86)return '🌨️';if(code>=95)return '⛈️';if(code>=51)return '🌧️';return '☁️'}
+// Line glyphs (no emoji): stroke = currentColor.
+const CLOUD='M7.5 18.5h9.6a3.8 3.8 0 0 0 .5-7.56A5.6 5.6 0 0 0 6.9 9.9a4.3 4.3 0 0 0 .6 8.6z';
+const GLYPH={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/>',
+ moon:'<path d="M19.2 14.6A7.6 7.6 0 0 1 9.4 4.8a7.6 7.6 0 1 0 9.8 9.8z"/>',
+ partly:'<path d="M8.6 3.2v1.3M3.2 8.6h1.3M4.8 4.8l.9.9M12.4 4.8l-.9.9"/><path d="M5.9 11.2a3 3 0 0 1 5.2-3"/><path d="M9.6 19.6h7.9a3.2 3.2 0 0 0 .4-6.4 4.7 4.7 0 0 0-8.9-.9 3.7 3.7 0 0 0 .6 7.3z"/>',
+ night:'<path d="M12.6 7.4A4.6 4.6 0 0 1 6.3 3.6a4.6 4.6 0 1 0 6.3 3.8z"/><path d="M9.6 19.6h7.9a3.2 3.2 0 0 0 .4-6.4 4.7 4.7 0 0 0-8.9-.9 3.7 3.7 0 0 0 .6 7.3z"/>',
+ cloud:'<path d="'+CLOUD+'"/>',
+ rain:'<path d="'+CLOUD+'" transform="translate(0 -3)"/><path d="M9 18.5l-1 2.6M13 18.5l-1 2.6M17 18.5l-1 2.6"/>',
+ snow:'<path d="'+CLOUD+'" transform="translate(0 -3)"/><path d="M8.5 19.5h.01M12 21h.01M15.5 19.5h.01" stroke-width="2.4"/>',
+ fog:'<path d="M4 8.5h16M6 12.5h12M4 16.5h16"/>',
+ storm:'<path d="'+CLOUD+'" transform="translate(0 -3)"/><path d="M12.6 16.2l-2 3.3h3l-2 3.3"/>'};
+function glyphName(code,hour){if(code==null||!Number.isFinite(+code))return '';const night=hour!=null&&(hour<7||hour>=18);code=+code;if(code===0)return night?'moon':'sun';if(code<=2)return night?'night':'partly';if(code===3)return 'cloud';if(code===45||code===48)return 'fog';if(code>=71&&code<=77||code===85||code===86)return 'snow';if(code>=95)return 'storm';if(code>=51)return 'rain';return 'cloud'}
+function wxIcon(code,hour){const n=glyphName(code,hour);return n?`<svg class="g" viewBox="0 0 24 24" aria-hidden="true">${GLYPH[n]}</svg>`:''}
 // ?demo=1 → sample data. On GitHub Pages → real data.json collected by GitHub Actions (no backend, personal calendar private).
 const DEMO_MODE=new URLSearchParams(location.search).get('demo')==='1';
 const PUBLIC_MODE=!DEMO_MODE&&location.hostname.endsWith('.github.io');
@@ -261,7 +237,7 @@ const NO_BACKEND=DEMO_MODE||PUBLIC_MODE;
 $('demoNotice').hidden=!NO_BACKEND;
 // One-tap unlock link: …/#k=PASSWORD. The fragment never reaches the server; it is stored in this browser and removed from the address bar.
 if(PUBLIC_MODE&&/^#k=/.test(location.hash)){try{const k=decodeURIComponent(location.hash.slice(3));if(k)store.set('m7-calpw',k)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
-if(PUBLIC_MODE)$('demoNotice').textContent='PUBLIC · 실데이터 30분마다 자동 갱신 · 개인 일정 비공개';
+if(PUBLIC_MODE)$('demoNotice').textContent='공개 사이트 · 30분마다 갱신';
 function makeDemoData(){const today=dayKey(),midnight=Date.parse(today+'T00:00:00+09:00'),at=(days,hour=10,min=0)=>new Date(midnight+days*86400000+hour*3600000+min*60000).toISOString();
  const series=(days,off)=>Array.from({length:24},(_,h)=>({time:dayKey(new Date(midnight+days*86400000))+'T'+pad(h)+':00',temperature:Math.round((-1.5+3*Math.sin((h-9)*Math.PI/12)+off)*10)/10,rain:10,code:[1,3,2,3,1][Math.floor(h/5)]}));
  const current=series(0,0),previous=series(-1,2),h=kstDate().getUTCHours();
@@ -314,16 +290,16 @@ for(const q of [SYS_DARK,SYS_LIGHT])if(q){if(q.addEventListener)q.addEventListen
 $('themeButtons').addEventListener('click',e=>{const mode=e.target.dataset.mode;if(mode){theme=mode;store.set('m7-theme',theme);applyTheme()}});
 function tick(){if(document.hidden)return;setNightMode(nightPreference());const n=kstDate(),text=pad(n.getUTCHours())+':'+pad(n.getUTCMinutes());if(nightMode){if($('nightClock').textContent!==text)$('nightClock').textContent=text;return}
  if($('clock').textContent!==text)$('clock').textContent=text;$('seconds').textContent=pad(n.getUTCSeconds());
- const day=dayKey();if(day!==lastDay){lastDay=day;$('date').textContent=`${n.getUTCFullYear()}. ${pad(n.getUTCMonth()+1)}. ${pad(n.getUTCDate())} (${WD[n.getUTCDay()]})`;$('miniCalDay').textContent=n.getUTCDate();$('calIconDay').textContent=n.getUTCDate();renderCalendar();renderSports();if(data)renderExhibitions(data.exhibitions)}
+ const day=dayKey();if(day!==lastDay){lastDay=day;$('date').textContent=`${n.getUTCFullYear()}. ${pad(n.getUTCMonth()+1)}. ${pad(n.getUTCDate())} (${WD[n.getUTCDay()]})`;renderCalendar();renderSports();if(data)renderExhibitions(data.exhibitions)}
  if(n.getUTCSeconds()===0){applyTheme();renderStatus()}}
 async function getJSON(url,options={},timeout=20000){if(DEMO_MODE||(PUBLIC_MODE&&url.startsWith('/api/')))return demoRequest(url,options);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch('.'+url,{...options,signal:controller.signal,cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'연결 오류');return j}finally{clearTimeout(timer)}}
 function renderStatus(){
- if(DEMO_MODE){$('dataStatus').textContent='PUBLIC DEMO · 샘플 데이터';$('calendarSyncText').textContent='APPLE CALENDAR SYNCED';$('statusDot').className='status-dot ok';return}
+ if(DEMO_MODE){$('dataStatus').textContent='공개 데모 · 샘플 데이터';$('calendarSyncText').textContent='캘린더 동기화됨';$('statusDot').className='status-dot ok';return}
  const stale=!data||Date.now()-Date.parse(data.updated_at)>Math.max(1800,(data.refresh_seconds||900)*2)*1000;const failed=fetchState&&fetchState.ok===false;
- $('dataStatus').textContent=(PUBLIC_MODE?'PUBLIC · ':'')+(data?'마지막 수집 '+timeText(data.updated_at):'첫 수집 대기')+(failed?' · '+(fetchState.stage||'')+' 수집 실패 · 이전 캐시 유지':stale?' · 갱신 대기 / 오래된 캐시':' · LOCAL CACHE');
+ $('dataStatus').textContent=(data?'마지막 수집 '+timeText(data.updated_at):'첫 수집 대기')+(failed?' · '+(fetchState.stage||'')+' 수집 실패 · 이전 캐시 유지':stale?' · 갱신 대기 / 오래된 캐시':' · LOCAL CACHE');
  $('dataStatus').classList.toggle('error',!!failed);$('statusDot').className='status-dot'+(!failed&&!stale&&data?' ok':'');$('statusDot').title=failed?'수집 일부 실패':stale?'오래된 캐시':'최신';
- if(PUBLIC_MODE){$('dataStatus').textContent+=' · GITHUB ACTIONS';const c=data&&data.calendar;$('calendarSyncText').textContent=c&&c.unlocked?'APPLE CALENDAR SYNCED':c&&c.locked?'APPLE CALENDAR · 🔒 잠김':'APPLE CALENDAR · 미연동';return}
- const synced=data&&data.calendar&&data.calendar.synced;$('calendarSyncText').textContent=synced?((failed||stale)?'APPLE CALENDAR · CACHED':'APPLE CALENDAR SYNCED'):'APPLE CALENDAR · 미연동'}
+ if(PUBLIC_MODE){$('dataStatus').textContent+=' · GitHub Actions';const c=data&&data.calendar;$('calendarSyncText').textContent=c&&c.unlocked?'캘린더 동기화됨':c&&c.locked?'캘린더 잠김':'캘린더 미연동';return}
+ const synced=data&&data.calendar&&data.calendar.synced;$('calendarSyncText').textContent=synced?((failed||stale)?'캘린더 · 이전 데이터':'캘린더 동기화됨'):'캘린더 미연동'}
 async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json'),DEMO_MODE?Promise.resolve({}):getJSON('/team_logos.json')]);if(results[2].status==='fulfilled'&&results[2].value&&typeof results[2].value==='object'){const m={};for(const [k,v] of Object.entries(results[2].value))if(v&&safeImage(v.file))m[k]=v.file;if(JSON.stringify(m)!==JSON.stringify(teamLogos)){teamLogos=m;if(data)renderSports()}}if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports();if(PUBLIC_MODE)unlockCalendar().catch(()=>{})}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data&&PUBLIC_MODE){data=makeDemoData();renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
 function locView(w,hNow){const dec=v=>Math.abs(v).toFixed(Math.abs(v)%1?1:0),umb=w.umbrella?'우산 필요':'우산 불필요';
  const deltaWord=w.delta<0?`어제보다 <b>${dec(w.delta)}°</b> 낮음`:w.delta>0?`어제보다 <b>${dec(w.delta)}°</b> 높음`:'어제와 같음';
@@ -333,20 +309,20 @@ function locView(w,hNow){const dec=v=>Math.abs(v).toFixed(Math.abs(v)%1?1:0),umb
  const [tx,ty]=P(w.today,Math.min(hNow,w.today.length-1)),[yx,yy]=P(w.yesterday,Math.min(hNow,w.yesterday.length-1));
  const up=(w.upcoming&&w.upcoming.length?w.upcoming:w.today.filter(r=>+r.time.slice(11,13)>=hNow)),slots=[0,3,6,9,12,15].map(i=>up[i]).filter(Boolean);
  const rain=Math.max(0,Math.min(100,Math.round(w.rain))),obs=w.observed_at?String(w.observed_at).slice(11,16)+' 관측':'';
- return `<div class="wx-loc"><div class="wx-name"><span>📍 ${esc(w.name||'')}</span><small>${esc(obs)}${w.stale?' · 이전 값':''}</small></div>
- <div class="wx-now"><i>${wxIcon(w.code,hNow)||'🌤️'}</i><span class="temperature">${Math.round(w.temperature)}°</span></div>
- <div class="wx-line">${deltaWord} · 체감 <b>${Math.round(w.feels)}°</b> · ☂️ <b>${rain}%</b> ${umb}</div>
+ return `<div class="wx-loc"><div class="wx-name"><span>${esc(w.name||'')}</span><small>${esc(obs)}${w.stale?' · 이전 값':''}</small></div>
+ <div class="wx-now"><span class="temperature">${Math.round(w.temperature)}°</span>${wxIcon(w.code,hNow)}</div>
+ <div class="wx-line">${deltaWord} · 체감 <b>${Math.round(w.feels)}°</b> · 강수 <b>${rain}%</b> ${umb}</div>
  <div class="wx-chart" title="점선: 어제 · 실선: 오늘 · 범위 ${lo}~${hi}°C"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
- <path d="${curve(w.yesterday)}" stroke="var(--faint)" stroke-width="1.4" stroke-dasharray="4 4" fill="none" vector-effect="non-scaling-stroke"/>
- <path d="${curve(w.today)}" stroke="url(#tg)" stroke-width="2.6" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+ <path d="${curve(w.yesterday)}" stroke="var(--field-muted)" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 4" fill="none" vector-effect="non-scaling-stroke"/>
+ <path d="${curve(w.today)} L100,100 L0,100 Z" fill="var(--field-ink)" fill-opacity=".06" stroke="none"/><path d="${curve(w.today)}" stroke="var(--mint)" stroke-width="2" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
  <span class="pt y" style="left:${yx}%;top:${yy}%"></span><span class="pt t" style="left:${tx}%;top:${ty}%"></span></div>
- <div class="slots">${slots.map((r,i)=>{const hh=+r.time.slice(11,13);return `<div class="slot${i?'':' now'}"><small>${i?hh+'시':'지금'}</small><i>${wxIcon(r.code,hh)}</i><b>${Math.round(r.temperature)}°</b><em>${Math.round(r.rain)}%</em></div>`}).join('')}</div></div>`}
+ <div class="slots">${slots.map((r,i)=>{const hh=+r.time.slice(11,13);return `<div class="slot${i?'':' now'}"><small>${i?hh+'시':'지금'}</small>${wxIcon(r.code,hh)}<b>${Math.round(r.temperature)}°</b><em>${Math.round(r.rain)}%</em></div>`}).join('')}</div></div>`}
 function renderWeather(){const locs=(Array.isArray(data.weather_locations)&&data.weather_locations.length?data.weather_locations:[data.weather]).filter(w=>w&&Array.isArray(w.today)&&w.today.length);if(!locs.length)return;
  const hNow=kstDate().getUTCHours(),w=locs[0],signed=(w.delta>0?'+':w.delta<0?'−':'±')+Math.abs(w.delta).toFixed(Math.abs(w.delta)%1?1:0);
- const anyUmb=locs.some(l=>l.umbrella),icon=wxIcon(w.code,hNow)||'🌤️';
- $('summary').textContent=`어제보다 ${signed}°C · ${anyUmb?'우산 필요':'우산 불필요'}`;$('summaryIcon').textContent=icon;$('wxIcon').textContent=icon;
- const at=data.weather_updated_at||data.updated_at;$('wxUpdated').textContent=at?hm(Date.parse(at))+' 업데이트':'';
- $('weather').innerHTML=`<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#4fb3ff"/><stop offset="1" stop-color="#ffb547"/></linearGradient></defs></svg><div class="wx2">${locs.slice(0,2).map(l=>locView(l,hNow)).join('')}</div>`}
+ const anyUmb=locs.some(l=>l.umbrella),icon=wxIcon(w.code,hNow);
+ $('summary').textContent=`어제보다 ${signed}°C · ${anyUmb?'우산 필요':'우산 불필요'}`;$('summaryIcon').innerHTML=icon;
+ const at=data.weather_updated_at||data.updated_at;$('wxUpdated').textContent=at?hm(Date.parse(at))+' 기준':'';
+ $('weather').innerHTML=`<div class="wx2">${locs.slice(0,2).map(l=>locView(l,hNow)).join('')}</div>`}
 let refreshing=false;
 async function refreshNow(scope='weather'){if(refreshing)return;refreshing=true;$('wxSpin').classList.add('spin');const prev=$('summary').textContent;$('summary').textContent='업데이트 중…';
  try{if(NO_BACKEND)await new Promise(r=>setTimeout(r,700));else await getJSON('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json','X-M7-Request':'1'},body:JSON.stringify({scope})},45000);
@@ -356,7 +332,7 @@ async function refreshNow(scope='weather'){if(refreshing)return;refreshing=true;
 $('summaryBox').onclick=()=>refreshNow('weather');$('wxRefresh').onclick=()=>refreshNow('weather');
 // ── Calendar connect modal ─────────────────────────────────
 async function loadCalList(){if(PUBLIC_MODE){const c=data&&data.calendar,sp=(data&&data.sports&&data.sports.sources)||[];
- $('calList').innerHTML=`<div class="cal-item"><i style="background:#f5a524"></i><span><b>내 일정</b> · ${c&&c.unlocked?'🔓 잠금 해제됨':c&&c.locked?'🔒 암호화되어 있음':'GitHub에 미설정'}</span></div>`+sp.map(x=>`<div class="cal-item"><i style="background:${safeColor(x.color||'#879cbf')}"></i><span><b>${esc(x.name)}</b> · ${esc(x.league||'스포츠')} · ${x.ok===false?'수집 실패(이전 일정 유지)':'정상'}</span></div>`).join('');return}
+ $('calList').innerHTML=`<div class="cal-item"><i style="background:#f5a524"></i><span><b>내 일정</b> · ${c&&c.unlocked?'잠금 해제됨':c&&c.locked?'암호화되어 있음':'GitHub에 미설정'}</span></div>`+sp.map(x=>`<div class="cal-item"><i style="background:${safeColor(x.color||'#879cbf')}"></i><span><b>${esc(x.name)}</b> · ${esc(x.league||'스포츠')} · ${x.ok===false?'수집 실패(이전 일정 유지)':'정상'}</span></div>`).join('');return}
  if(NO_BACKEND){$('calList').innerHTML='<p class="tiny">공개 사이트에서는 저장되지 않습니다. Mac mini에서 실행하면 바로 연결됩니다.</p>';return}
  try{const r=await getJSON('/api/calendars');$('calList').innerHTML=r.calendars.filter(c=>c.configured).map(c=>`<div class="cal-item"><i style="background:${safeColor(c.color)}"></i><span>${esc(c.name)} <small>· ${c.kind==='sports'?'스포츠':'내 일정'} · ${esc(c.host)}</small></span><button type="button" data-kind="${c.kind}" data-index="${c.index}">연결 해제</button></div>`).join('')||'<p class="tiny">아직 연결된 캘린더가 없습니다.</p>'}
  catch(e){$('calList').innerHTML=`<p class="tiny error">${esc(e.message)}</p>`}}
@@ -387,7 +363,7 @@ function shiftMonth(n){calOffset=n===0?0:calOffset+n;renderCalendar();clearTimeo
 function renderCalendar(){const now=kstDate(),base=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+calOffset,1)),year=base.getUTCFullYear(),month=base.getUTCMonth(),today=dayKey(),events=data&&data.calendar?data.calendar.events:[];
  const hol={};for(const h of (data&&data.holidays)||[])if(h&&/^\d{4}-\d{2}-\d{2}$/.test(h.date))hol[h.date]=String(h.name||'공휴일');
  $('calToday').hidden=!calOffset;
- $('calTitle').textContent=`APPLE CALENDAR · ${year}년 ${month+1}월`;
+ $('calTitle').textContent=`${year}년 ${month+1}월`;
  const first=new Date(Date.UTC(year,month,1)).getUTCDay(),count=new Date(Date.UTC(year,month+1,0)).getUTCDate(),cells=Math.ceil((first+count)/7)*7;
  let html=WD.split('').map((s,i)=>`<div class="weekday${i===0?' sun':''}">${s}</div>`).join('');
  for(let i=0;i<cells;i++){const d=new Date(Date.UTC(year,month,1-first+i)),key=d.toISOString().slice(0,10),other=d.getUTCMonth()!==month;
@@ -395,13 +371,13 @@ function renderCalendar(){const now=kstDate(),base=new Date(Date.UTC(now.getUTCF
   const hn=hol[key];html+=`<div class="day${other?' other':''}${key===today?' today':''}${d.getUTCDay()===0?' sun':''}${hn?' holiday':''}"${key===today?' aria-current="date"':''}${hn?` title="${esc(hn)}"`:''}><span class="num">${d.getUTCDate()}</span>${hn&&!other?`<span class="hname">${esc(hn.replace(/^대체공휴일\((.+)\)$/,'대체($1)'))}</span>`:''}<span class="dots">${marks.map(e=>`<i class="dot" style="background:${safeColor(e.color)}"></i>`).join('')}</span></div>`}
  $('monthGrid').innerHTML=html;
  const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
- $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?md(ms)+' (오늘)':mdw(ms);
-  return `<div class="event" style="border-left-color:${c};background:${hexA(c,.13)}"><b style="color:${c}">${esc(label)}</b><span title="${esc(e.title)}">${e.all_day?'':esc(hm(ms))+'&nbsp; '}${esc(e.title)}</span></div>`}).join('')
-  :`<p class="empty">${PUBLIC_MODE&&data&&data.calendar&&data.calendar.locked&&!data.calendar.unlocked?'🔒 내 일정이 잠겨 있습니다 · 위의 캘린더 배지를 눌러 비밀번호를 입력하세요.':data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'🔒 내 일정이 잠겨 있습니다 · 위의 캘린더 배지를 눌러 비밀번호를 입력하세요.':'내 일정이 아직 연결되지 않았습니다 · 캘린더 배지를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
+ $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?'오늘':mdw(ms);
+  return `<div class="event"><span class="d${k===today?' is-today':''}"><i style="background:${c}"></i>${esc(label)}</span><span class="t">${e.all_day?'종일':esc(hm(ms))}</span><span class="n" title="${esc(e.title)}">${esc(e.title)}</span></div>`}).join('')
+  :`<p class="empty">${PUBLIC_MODE&&data&&data.calendar&&data.calendar.locked&&!data.calendar.unlocked?'내 일정이 잠겨 있습니다 · 위의 캘린더 상태를 눌러 비밀번호를 입력하세요.':data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'내 일정이 잠겨 있습니다 · 위의 캘린더 상태를 눌러 비밀번호를 입력하세요.':'내 일정이 아직 연결되지 않았습니다 · 위의 캘린더 상태를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
 const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
-function renderExhibitions(rows=[]){$('exhibitBadge').textContent=rows.some(r=>r.sample)?'SAMPLE':(rows[0]&&rows[0].source)||'';
+function renderExhibitions(rows=[]){$('exhibitBadge').textContent=rows.some(r=>r.sample)?'샘플':(rows[0]&&rows[0].source)||'';
  $('exhibitionRows').innerHTML=rows.slice(0,4).map(r=>{const pal=TONES[r.palette]?r.palette:'blue',c=TONES[pal],n=ddayN(r.end);
-  return `<div class="row"><div class="thumb ${pal}">${(()=>{const src=safeImage(r.image)||(PUBLIC_MODE&&/^https:\/\/culture\.seoul\.go\.kr\/[\w./?=&%-]+$/.test(r.image_url||'')?r.image_url:'');return src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">`:''})()}</div><div class="row-copy"><strong title="${esc(r.title)}">${esc(r.title)}</strong><small>${esc(r.museum)}</small></div><span class="until">~${esc(r.end.slice(5).replace('-','.'))} · <span class="pill tone" style="--c:${c};--cs:${hexA(c,.15)}">${n<0?'종료':n===0?'D-DAY':'D-'+n}</span></span></div>`}).join('')||'<p class="empty">표시할 전시가 없습니다.</p>';
+  return `<div class="row"><div class="thumb ${pal}">${(()=>{const src=safeImage(r.image)||(PUBLIC_MODE&&/^https:\/\/culture\.seoul\.go\.kr\/[\w./?=&%-]+$/.test(r.image_url||'')?r.image_url:'');return src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">`:''})()}</div><div class="row-copy"><strong title="${esc(r.title)}">${esc(r.title)}</strong><small>${esc(r.museum)}</small></div><span class="until"><span class="dd">${n<0?'종료':n===0?'오늘까지':'D-'+n}</span><small>${esc(r.end.slice(5).replace('-','.'))}까지</small></span></div>`}).join('')||'<p class="empty">표시할 전시가 없습니다.</p>';
  $('exhibitionRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.remove(),{once:true}))}
 // Exact feed team names → trusted local filenames in logos/. Extend aliases as needed.
 const TEAM_LOGOS={
@@ -420,7 +396,7 @@ function renderSports(){const sports=data&&data.sports,now=Date.now(),end=now+14
  const seen=new Set(),events=sports?sports.events.filter(e=>Date.parse(e.start)>=now&&Date.parse(e.start)<end).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)).filter(e=>{const k=e.start+'|'+cleanTitle(e.title).toLowerCase().split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/).slice(0,2).map(x=>x.replace(/\b(fc|cf|afc)\b/g,'').trim()).sort().join('/');if(seen.has(k))return false;seen.add(k);return true}).slice(0,5):[];
  let html=events.map(e=>{const clean=cleanTitle(e.title),teams=/FORMULA|F1|MOTO|GOLF|TENNIS/i.test(e.calendar)?[clean]:clean.split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/i).slice(0,2),ms=Date.parse(e.start),n=ddayN(dayKey(new Date(ms)));
   const mid=teams.length>1?`<span class="team-name home" title="${esc(teams[0])}">${esc(teams[0])}</span>${logo(teams[0])}<span class="versus">vs</span>${logo(teams[1])}<span class="team-name" title="${esc(teams[1])}">${esc(teams[1])}</span>`:`<span class="team-name" style="grid-column:2/7" title="${esc(e.title)}">${esc(clean)}</span>`;
-  const lg=e.league||e.calendar;return `<div class="match"><span class="league" title="${esc(lg)} · ${esc(e.calendar)}">${esc(lg)}</span>${mid}<span class="when">${esc(mdw(ms))} ${esc(hm(ms))} · ${n<=0?'<span class="pill today">오늘</span>':'D-'+n}</span></div>`}).join('');
+  const lg=e.league||e.calendar;return `<div class="match"><span class="league" title="${esc(lg)} · ${esc(e.calendar)}">${esc(lg)}</span>${mid}<span class="when"><b>${esc(hm(ms))}</b>${n<=0?'<span class="now">오늘</span>':esc(mdw(ms))+' · D-'+n}</span></div>`}).join('');
  if(sports){const shown=new Set(events.map(e=>e.league||e.calendar)),quiet=[];for(const src of sports.sources){const lg=src.league||src.name;if(events.some(e=>e.calendar===src.name)||shown.has(lg))continue;shown.add(lg);quiet.push({...src,name:lg})}
   html+=quiet.slice(0,Math.max(0,5-events.length)).map(s=>`<div class="match"><span class="league">${esc(s.name)}</span><span class="note">${s.ok===false?'수집 오류 · 이전 일정 유지':s.configured?'비시즌 안내 · 14일 내 경기 없음':'캘린더 미연동'}</span></div>`).join('')}
  if(sports)$('sportsAside').textContent=`구독 ${sports.sources.filter(s=>s.configured).length}개 · 14일 · KST`;
@@ -436,7 +412,6 @@ document.addEventListener('mousemove',()=>{lastMouseMove=Date.now();document.doc
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCursorIdle()});checkCursorIdle();
 // Burn-in: shift the root by 1–2px every 5 minutes (no animation).
 let shift=0;const offsets=[[0,0],[1,1],[-1,1],[-1,-1],[1,-1],[0,2],[2,0],[0,-2],[-2,0]];setInterval(()=>{shift=(shift+1)%offsets.length;const [x,y]=offsets[shift];$('root').style.transform=`translate(${x}px,${y}px)`;$('nightClock').style.transform=`translate(${x}px,${y}px)`},300000);
-function setBlur(on){document.body.classList.toggle('blur',on);$('blurToggle').textContent='유리 블러 '+(on?'ON':'OFF');$('blurToggle').setAttribute('aria-pressed',String(on));store.set('m7-glass',on?'1':'0')}$('blurToggle').onclick=()=>setBlur(!document.body.classList.contains('blur'));setBlur(store.get('m7-glass','1')==='1');
 applyTheme();runClock();requestWake();if(!nightMode)loadData();setInterval(()=>{if(!document.hidden&&!nightMode)loadData()},60000);
 setInterval(()=>{if(!document.hidden&&!nightMode&&data){renderSports();renderCalendar()}},300000);
 </script>
