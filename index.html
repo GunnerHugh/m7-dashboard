@@ -345,8 +345,9 @@ $('calUnlockBtn').onclick=async()=>{const res=$('calPwResult'),pw=$('calPw').val
  $('calUnlockBtn').disabled=true;res.textContent='여는 중…';try{await unlockCalendar(pw);$('calPw').value='';res.textContent=`✓ 잠금 해제 · 일정 ${data.calendar.events.length}건을 불러왔습니다.`;res.className='ok-text'}catch(e){res.textContent=e.message;res.className='error'}finally{$('calUnlockBtn').disabled=false}};
 $('calPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('calUnlockBtn').click()});
 // GitHub sign-in route: the unlock link lives in the owner's private repo (404 for everyone else).
-const UNLOCK_REPO='https://github.com/'+(location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'GunnerHugh')+'/m7-dashboard-unlock#readme';
-$('calGithubBtn').onclick=()=>{const w=window.open(UNLOCK_REPO,'_blank','noopener');if(!w)location.href=UNLOCK_REPO;$('calPwResult').textContent='새 창에서 GitHub에 로그인한 뒤 「내 일정 잠금 해제하기」를 누르세요. 이 화면도 자동으로 풀립니다.';$('calPwResult').className=''};
+// GitHub's login page sends a signed-in user straight on to return_to.
+const UNLOCK_REPO='https://github.com/login?return_to='+encodeURIComponent('/'+(location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'GunnerHugh')+'/m7-dashboard-unlock');
+$('calGithubBtn').onclick=()=>{const w=window.open(UNLOCK_REPO,'_blank');if(w)w.opener=null;else location.href=UNLOCK_REPO;$('calPwResult').textContent='새 창에서 GitHub에 로그인한 뒤 「내 일정 잠금 해제하기」를 누르세요. 이 화면도 자동으로 풀립니다.';$('calPwResult').className=''};
 // Another tab stored the key (unlock link opened there): unlock this tab too.
 window.addEventListener('storage',e=>{if(e.key==='m7-calpw'&&e.newValue&&PUBLIC_MODE)unlockCalendar().then(ok=>{if(ok&&!$('calModal').hidden){$('calPwResult').textContent=`✓ 잠금 해제 · 일정 ${data.calendar.events.length}건`;$('calPwResult').className='ok-text'}}).catch(()=>{})});
 $('calLockBtn').onclick=()=>{try{localStorage.removeItem('m7-calpw')}catch(_){}if(data&&data.calendar){data.calendar.events=[];data.calendar.unlocked=false;data.calendar.synced=false}renderCalendar();renderStatus();$('calPwResult').textContent='잠갔습니다. 이 브라우저에서 비밀번호를 지웠습니다.';$('calPwResult').className=''};
