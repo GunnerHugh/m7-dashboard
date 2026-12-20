@@ -456,8 +456,12 @@ def fetch_exhibitions(cfg, now):
     palettes = ["violet", "blue", "peach", "green"]
     result = []
     for i, row in enumerate(picked[:4]):
+        remote = row.pop("img_url")
+        # Remote poster address (Seoul culture portal only) for the public site, where the
+        # build server abroad may not be able to download it.
+        row["image_url"] = remote if re.match(r"^https://culture\.seoul\.go\.kr/[\w./?=&%-]+$", remote or "") else ""
         try:
-            row["image"] = cache_thumbnail(row.pop("img_url"), cfg.get("request_timeout", 12))
+            row["image"] = cache_thumbnail(remote, cfg.get("request_timeout", 12))
         except Exception:
             row["image"] = ""
         row["palette"] = palettes[i % 4]
