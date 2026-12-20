@@ -8,13 +8,13 @@
 :root[data-theme="dark"]{color-scheme:dark;--bg:#151a35;--mesh1:#1c5068;--mesh2:#5b2c66;--mesh3:#262b55;--mesh4:#3a2350;
  --glass:rgba(52,58,96,.50);--glass-end:rgba(36,40,72,.32);--edge:rgba(255,255,255,.13);--line:rgba(255,255,255,.10);--highlight:rgba(255,255,255,.20);
  --text:#f4f6fc;--muted:#aab2cb;--faint:rgba(200,208,230,.42);--accent:#ffb547;--blue:#4fb3ff;--green:#34c77b;
- --soft:rgba(255,255,255,.06);--panel:rgba(255,255,255,.05);--selected:rgba(255,255,255,.14);--shadow:0 18px 40px rgba(5,8,25,.25);--danger:#ff9aa6;--today-ring:rgba(255,255,255,.22);
+ --soft:rgba(255,255,255,.06);--panel:rgba(255,255,255,.05);--selected:rgba(255,255,255,.14);--shadow:0 18px 40px rgba(5,8,25,.25);--danger:#ff9aa6;--holiday:#ff6b7d;--today-ring:rgba(255,255,255,.22);
  --clear:rgba(255,255,255,.06);--clear-end:rgba(255,255,255,.015);--spec:rgba(255,255,255,.12);--edge-glass:rgba(255,255,255,.24);--rim:rgba(255,255,255,.42);
  --blob1:rgba(59,130,246,.55);--blob2:rgba(168,85,247,.50);--blob3:rgba(20,184,166,.45);--blob4:rgba(244,114,182,.32)}
 :root[data-theme="light"]{color-scheme:light;--bg:#eef1f8;--mesh1:#cfe4f6;--mesh2:#e7dcf6;--mesh3:#f9e4d6;--mesh4:#dfe8fb;
  --glass:rgba(255,255,255,.66);--glass-end:rgba(255,255,255,.44);--edge:rgba(255,255,255,.95);--line:rgba(60,80,120,.10);--highlight:rgba(255,255,255,1);
  --text:#1d2433;--muted:#5d6880;--faint:rgba(90,104,130,.45);--accent:#f39a1e;--blue:#2f9be8;--green:#22a463;
- --soft:rgba(70,90,130,.06);--panel:rgba(255,255,255,.55);--selected:rgba(70,90,140,.10);--shadow:0 14px 34px rgba(80,100,150,.12);--danger:#c23a4d;--today-ring:rgba(47,155,232,.22);
+ --soft:rgba(70,90,130,.06);--panel:rgba(255,255,255,.55);--selected:rgba(70,90,140,.10);--shadow:0 14px 34px rgba(80,100,150,.12);--danger:#c23a4d;--holiday:#e0364c;--today-ring:rgba(47,155,232,.22);
  --clear:rgba(255,255,255,.30);--clear-end:rgba(255,255,255,.10);--spec:rgba(255,255,255,.60);--edge-glass:rgba(255,255,255,.80);--rim:rgba(255,255,255,1);
  --blob1:rgba(96,165,250,.45);--blob2:rgba(244,114,182,.34);--blob3:rgba(251,191,36,.32);--blob4:rgba(52,211,153,.28)}
 *{box-sizing:border-box}
@@ -114,6 +114,11 @@ button.summary{cursor:pointer;color:inherit}
 .weekday{font-size:.9em;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .day{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.12em;position:relative;font-variant-numeric:tabular-nums}
 .day.other{color:var(--faint)}
+.weekday.sun,.day.sun .num,.day.holiday .num{color:var(--holiday)}.day.holiday .dots{display:none}.day.other.sun .num,.day.other.holiday .num{color:var(--holiday);opacity:.45}
+:root[data-theme="dark"] .day.today.holiday .num,:root[data-theme="dark"] .day.today.sun .num,:root[data-theme="light"] .day.today.holiday .num,:root[data-theme="light"] .day.today.sun .num{color:var(--holiday)}
+.day .hname{position:absolute;top:calc(50% + 1.02em);font-size:.5em;line-height:1;color:var(--holiday);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+.cal-nav{display:flex;align-items:center;gap:4px;margin-left:.8vw}.cal-nav button{width:1.9em;height:1.9em;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--muted);font-weight:700;display:grid;place-items:center;line-height:1}
+.cal-nav button#calToday{width:auto;padding:0 .8em;border-radius:999px;font-size:.78em}.cal-nav button:hover{color:var(--text)}
 .day .num{width:2.1em;height:2.1em;display:grid;place-items:center;border-radius:50%}
 .day.today .num{background:var(--today-ring);box-shadow:inset 0 0 0 1.5px var(--edge);font-weight:700;color:var(--text)}
 :root[data-theme="light"] .day.today .num{color:#1e74c4}
@@ -202,7 +207,7 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
  </header>
  <section class="grid" id="dashboard" aria-label="대시보드">
   <article class="card glass"><div class="card-head"><span class="ico weather" id="wxIcon">⛅</span><h2>WEATHER</h2><span class="aside" id="wxUpdated"></span><button type="button" class="head-btn" id="wxRefresh" title="지금 업데이트"><span id="wxSpin">↻</span> 업데이트</button></div><div class="card-body" id="weather"><p class="empty">날씨 수집 대기 중<br>연결 후 자동으로 표시됩니다.</p></div></article>
-  <article class="card glass"><div class="card-head"><span class="ico cal"><b id="calIconDay">--</b></span><h2 id="calTitle">APPLE CALENDAR</h2><button type="button" class="head-btn" data-open-cal="personal">＋ 캘린더 연결</button></div><div class="card-body"><div class="cal-layout"><div class="month-grid" id="monthGrid"></div><div class="agenda"><h3>오늘 &amp; 다가오는 일정</h3><div id="eventList" style="display:flex;flex-direction:column;gap:.9vh;min-height:0"></div></div></div></div></article>
+  <article class="card glass"><div class="card-head"><span class="ico cal"><b id="calIconDay">--</b></span><h2 id="calTitle">APPLE CALENDAR</h2><span class="cal-nav"><button type="button" id="calPrev" aria-label="이전 달">‹</button><button type="button" id="calNext" aria-label="다음 달">›</button><button type="button" id="calToday" hidden>이번 달</button></span><button type="button" class="head-btn" data-open-cal="personal">＋ 캘린더 연결</button></div><div class="card-body"><div class="cal-layout"><div class="month-grid" id="monthGrid"></div><div class="agenda"><h3>오늘 &amp; 다가오는 일정</h3><div id="eventList" style="display:flex;flex-direction:column;gap:.9vh;min-height:0"></div></div></div></div></article>
   <article class="card glass"><div class="card-head"><span class="ico art">🏛️</span><h2>ART EXHIBITIONS · 최근 미술 전시</h2><span class="aside" id="exhibitBadge"></span></div><div class="card-body"><div class="rows" id="exhibitionRows"><p class="empty">전시 목록을 불러오는 중</p></div></div></article>
   <article class="card glass"><div class="card-head"><span class="ico sport">🏆</span><h2>SPORTS SCHEDULE</h2><span class="aside" id="sportsAside">14일 · KST</span><button type="button" class="head-btn" style="margin-left:.6vw" data-open-cal="sports">＋</button></div><div class="card-body"><div class="rows" id="sportsRows"></div></div></article>
  </section>
@@ -261,7 +266,7 @@ function makeDemoData(){const today=dayKey(),midnight=Date.parse(today+'T00:00:0
  const series=(days,off)=>Array.from({length:24},(_,h)=>({time:dayKey(new Date(midnight+days*86400000))+'T'+pad(h)+':00',temperature:Math.round((-1.5+3*Math.sin((h-9)*Math.PI/12)+off)*10)/10,rain:10,code:[1,3,2,3,1][Math.floor(h/5)]}));
  const current=series(0,0),previous=series(-1,2),h=kstDate().getUTCHours();
  const event=(title,days,hour,min,calendar,color,all_day=false)=>({title,start:at(days,all_day?0:hour,min),end:at(days+(all_day?1:0),all_day?0:hour+2,min),all_day,calendar,color});
- return {version:1,updated_at:new Date().toISOString(),refresh_seconds:900,
+ return {version:1,updated_at:new Date().toISOString(),refresh_seconds:900,holidays:[{date:'2026-12-25',name:'크리스마스'},{date:'2027-01-01',name:'새해첫날'},{date:'2027-02-07',name:'설날'},{date:'2027-02-08',name:'설날 연휴'},{date:'2027-02-09',name:'대체공휴일(설날)'},{date:'2027-03-01',name:'삼일절'}],
   weather_locations:[['구로구 개봉동',0],['수원 광교',-1.2]].map(([name,o])=>{const t=current.map(r=>({...r,temperature:Math.round((r.temperature+o)*10)/10}));return {name,observed_at:today+'T'+pad(h)+':00',temperature:t[h].temperature,feels:t[h].temperature-3,code:2,delta:Math.round((t[h].temperature-previous[h].temperature)*10)/10,rain:10,umbrella:false,today:t,yesterday:previous,upcoming:t.slice(h).concat(t.slice(0,h))}}),
   weather:{temperature:current[h].temperature,feels:current[h].temperature-3,code:2,delta:Math.round((current[h].temperature-previous[h].temperature)*10)/10,rain:10,umbrella:false,today:current,yesterday:previous,forecast:current.filter(r=>[9,12,15,18,21].includes(+r.time.slice(11,13)))},
   calendar:{synced:true,sources:[],events:[event('가족 저녁 식사 · 예시',0,18,30,'Personal','#f5a524'),event('맥미니 시스템 점검 · 예시',2,20,0,'Personal','#2f9be8'),event('홈파티 · 예시',4,19,0,'Personal','#a46bf5'),event('연휴 · 예시',5,0,0,'Personal','#9aa3b5',true),event('스터디 · 예시',9,10,0,'Personal','#2f9be8')]},
@@ -351,6 +356,7 @@ $('calUnlockBtn').onclick=async()=>{const res=$('calPwResult'),pw=$('calPw').val
 $('calPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('calUnlockBtn').click()});
 $('calLockBtn').onclick=()=>{try{localStorage.removeItem('m7-calpw')}catch(_){}if(data&&data.calendar){data.calendar.events=[];data.calendar.unlocked=false;data.calendar.synced=false}renderCalendar();renderStatus();$('calPwResult').textContent='잠갔습니다. 이 브라우저에서 비밀번호를 지웠습니다.';$('calPwResult').className=''};
 function closeCal(){$('calModal').hidden=true}
+$('calPrev').onclick=()=>shiftMonth(-1);$('calNext').onclick=()=>shiftMonth(1);$('calToday').onclick=()=>shiftMonth(0);
 $('calendarSync').onclick=()=>openCal('personal');document.querySelectorAll('[data-open-cal]').forEach(b=>b.onclick=()=>openCal(b.dataset.openCal));
 $('calClose').onclick=closeCal;$('calModal').addEventListener('click',e=>{if(e.target.id==='calModal')closeCal()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('calModal').hidden)closeCal()});
 $('calPaste').onclick=async()=>{try{$('calUrl').value=(await navigator.clipboard.readText()).trim();$('calResult').textContent=''}catch(e){$('calResult').textContent='붙여넣기 권한이 없어요. 입력칸을 누르고 ⌘V 하세요.'}};
@@ -363,13 +369,17 @@ $('calAdd').onclick=async()=>{const url=$('calUrl').value.trim(),res=$('calResul
  catch(e){res.textContent=e.message;res.className='error'}finally{$('calAdd').disabled=false}};
 $('calList').addEventListener('click',async e=>{const b=e.target.closest('button[data-kind]');if(!b)return;if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='한 번 더 누르면 해제';return}
  b.disabled=true;try{await calPost({action:'remove',kind:b.dataset.kind,index:+b.dataset.index});data=null;await loadData();loadCalList()}catch(err){$('calResult').textContent=err.message;$('calResult').className='error';b.disabled=false}});
-function renderCalendar(){const now=kstDate(),year=now.getUTCFullYear(),month=now.getUTCMonth(),today=dayKey(),events=data&&data.calendar?data.calendar.events:[];
+let calOffset=0,calResetTimer=null;
+function shiftMonth(n){calOffset=n===0?0:calOffset+n;renderCalendar();clearTimeout(calResetTimer);if(calOffset)calResetTimer=setTimeout(()=>shiftMonth(0),120000)}
+function renderCalendar(){const now=kstDate(),base=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+calOffset,1)),year=base.getUTCFullYear(),month=base.getUTCMonth(),today=dayKey(),events=data&&data.calendar?data.calendar.events:[];
+ const hol={};for(const h of (data&&data.holidays)||[])if(h&&/^\d{4}-\d{2}-\d{2}$/.test(h.date))hol[h.date]=String(h.name||'공휴일');
+ $('calToday').hidden=!calOffset;
  $('calTitle').textContent=`APPLE CALENDAR · ${year}년 ${month+1}월`;
  const first=new Date(Date.UTC(year,month,1)).getUTCDay(),count=new Date(Date.UTC(year,month+1,0)).getUTCDate(),cells=Math.ceil((first+count)/7)*7;
- let html=WD.split('').map(s=>`<div class="weekday">${s}</div>`).join('');
+ let html=WD.split('').map((s,i)=>`<div class="weekday${i===0?' sun':''}">${s}</div>`).join('');
  for(let i=0;i<cells;i++){const d=new Date(Date.UTC(year,month,1-first+i)),key=d.toISOString().slice(0,10),other=d.getUTCMonth()!==month;
   const start=Date.parse(key+'T00:00:00+09:00'),end=start+86400000;const marks=other?[]:events.filter(e=>Date.parse(e.start)<end&&Math.max(Date.parse(e.end),Date.parse(e.start)+1)>start).slice(0,3);
-  html+=`<div class="day${other?' other':''}${key===today?' today':''}"${key===today?' aria-current="date"':''}><span class="num">${d.getUTCDate()}</span><span class="dots">${marks.map(e=>`<i class="dot" style="background:${safeColor(e.color)}"></i>`).join('')}</span></div>`}
+  const hn=hol[key];html+=`<div class="day${other?' other':''}${key===today?' today':''}${d.getUTCDay()===0?' sun':''}${hn?' holiday':''}"${key===today?' aria-current="date"':''}${hn?` title="${esc(hn)}"`:''}><span class="num">${d.getUTCDate()}</span>${hn&&!other?`<span class="hname">${esc(hn.replace(/^대체공휴일\((.+)\)$/,'대체($1)'))}</span>`:''}<span class="dots">${marks.map(e=>`<i class="dot" style="background:${safeColor(e.color)}"></i>`).join('')}</span></div>`}
  $('monthGrid').innerHTML=html;
  const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
  $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?md(ms)+' (오늘)':mdw(ms);

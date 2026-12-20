@@ -359,7 +359,9 @@ def fetch_calendars(cfg, key, now, previous=None):
     """Per-source isolation: a failing feed keeps its last good events, others still refresh."""
     events, sources = [], []
     sports = key == "sports_calendars"
-    end = now + timedelta(days=14 if sports else 62)
+    end = now + timedelta(days=14 if sports else 186)
+    # Personal: from the first day of last month, so the month grid can step back one month.
+    prev_month = (now.replace(day=1) - timedelta(days=1)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     old_events = (previous or {}).get("events", []) if isinstance(previous, dict) else []
     for source in cfg.get(key, []):
         url = source.get("url", "").strip()
@@ -370,7 +372,7 @@ def fetch_calendars(cfg, key, now, previous=None):
         skipped = []
         try:
             parsed = parse_ics(download(url, cfg.get("request_timeout", 12)), source, now, end,
-                               cfg.get("calendar_timezone", "Asia/Seoul"), now if sports else None,
+                               cfg.get("calendar_timezone", "Asia/Seoul"), now if sports else prev_month,
                                strict=False, skipped=skipped)
         except Exception as exc:
             # Never record exception text: it may contain the private ICS URL.
@@ -381,6 +383,29 @@ def fetch_calendars(cfg, key, now, previous=None):
         events.extend(e for e in parsed if not sports or now <= datetime.fromisoformat(e["start"]) < end)
     return {"events": sorted(events, key=lambda e: e["start"]), "sources": sources,
             "synced": any(s.get("ok") for s in sources)}
+
+
+HOLIDAY_ICS = "https://calendar.google.com/calendar/ical/ko.south_korea%23holiday%40group.v.calendar.google.com/public/basic.ics"
+
+
+def fetch_holidays(cfg, now):
+    """Korean public holidays (incl. substitute holidays) from Google's public holiday calendar.
+    Only days whose description starts with 공휴일 count; 기념일 (observances) are left out."""
+    text = download(cfg.get("holiday_calendar_url") or HOLIDAY_ICS, cfg.get("request_timeout", 12))
+    rows = {}
+    for event in properties(text):
+        start = first(event, "DTSTART")[:8]
+        if not re.fullmatch(r"\d{8}", start) or abs(int(start[:4]) - now.year) > 1:
+            continue
+        if not unescape(first(event, "DESCRIPTION")).strip().startswith("공휴일"):
+            continue
+        name = unescape(first(event, "SUMMARY")).strip()
+        name = re.sub(r"^쉬는 날\s*(.+)$", r"대체공휴일(\1)", name)
+        key = f"{start[:4]}-{start[4:6]}-{start[6:]}"
+        rows[key] = rows[key] + " · " + name if key in rows and name not in rows[key] else name
+    if not rows:
+        raise ValueError("공휴일 없음")
+    return [{"date": k, "name": v} for k, v in sorted(rows.items())]
 
 
 EXHIBITION_API = "http://openapi.seoul.go.kr:8088/{key}/json/culturalEventInfo/1/{count}/{code}/"
@@ -638,7 +663,8 @@ def collect(cfg, now=None, only=None):
     steps = (("weather_locations", weather_step),
              ("calendar", lambda: fetch_calendars(cfg, "personal_calendars", now, previous.get("calendar"))),
              ("sports", lambda: fetch_calendars(cfg, "sports_calendars", now, previous.get("sports"))),
-             ("exhibitions", lambda: fetch_exhibitions(cfg, now)))
+             ("exhibitions", lambda: fetch_exhibitions(cfg, now)),
+             ("holidays", lambda: fetch_holidays(cfg, now)))
     for name, step in steps:
         if only and name.split("_")[0] not in only:
             if name in previous:
@@ -668,7 +694,8 @@ def collect(cfg, now=None, only=None):
                 "weather_refresh_seconds": weather_interval(cfg),
                 "weather": sections["weather_locations"][0], "weather_locations": sections["weather_locations"],
                 "calendar": sections.get("calendar", empty), "sports": sections.get("sports", empty),
-                "exhibitions": sections.get("exhibitions", []), "failed_sections": failed}
+                "exhibitions": sections.get("exhibitions", []), "holidays": sections.get("holidays", []),
+                "failed_sections": failed}
         atomic_json(BASE / "data.json", data)
         print("수집 완료" if not failed else "부분 수집 (이전 캐시 유지: " + status["stage"] + ")",
               "[날씨만]" if only else "", now.isoformat(), flush=True)
