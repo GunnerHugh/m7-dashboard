@@ -1,6 +1,12 @@
 # M7 · At home
 
 > 🖥️ **라이브 데모 (샘플 데이터):** https://gunnerhugh.github.io/m7-dashboard/  
+
+### 공개 사이트 (실데이터 · 30분 자동 갱신)
+- https://gunnerhugh.github.io/m7-dashboard/ 는 GitHub Actions(`.github/workflows/public-data.yml`)가 **30분마다** 날씨·스포츠·전시·클럽 로고를 새로 수집해 배포합니다(GitHub 사정으로 몇 분 늦을 수 있음).
+- 스포츠 구독 주소는 저장소 비밀값 `SPORTS_CALENDARS`(JSON 배열, `config.json`의 `sports_calendars`와 같은 형식)에만 있고 코드·사이트에는 없습니다. 서울 열린데이터 개인 키가 있으면 비밀값 `SEOUL_API_KEY`로 넣으세요.
+- **개인 캘린더는 공개 사이트에 올리지 않습니다.** HOME 화면은 예시 데이터이며 실제 기기를 제어하지 않습니다. 샘플 화면은 `?demo=1`.
+- 비밀값 갱신: `python3 -c "import json;print(json.dumps(json.load(open('config.json'))['sports_calendars'],ensure_ascii=False))" | gh secret set SPORTS_CALENDARS`
 > GitHub Pages에서는 자동으로 PUBLIC DEMO 모드가 켜져 예시 데이터만 표시하며 실제 기기는 제어하지 않습니다. 실제 운용은 아래처럼 Mac mini에서 `./start.sh`로 실행합니다(`http://127.0.0.1:8000`).
 
 구형 Intel Mac mini + Samsung M7용 로컬 대시보드입니다. 프론트엔드는 `index.html` 하나, 백엔드는 Python 표준 라이브러리뿐입니다. React/Node/Electron/Docker/npm/pip 설치가 필요하지 않습니다. 로컬 시스템 글꼴을 사용하며 외부 이미지·폰트·JS 라이브러리를 불러오지 않습니다.

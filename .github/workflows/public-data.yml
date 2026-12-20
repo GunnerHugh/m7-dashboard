@@ -1,0 +1,67 @@
+name: Public site (real data)
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes (GitHub may delay scheduled runs)
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore previous data and logos
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data.json
+            team_logos.json
+            logos/t-*.png
+            thumbs
+          key: m7-data-${{ github.run_id }}
+          restore-keys: m7-data-
+      - name: Collect weather, sports, exhibitions
+        env:
+          SPORTS_CALENDARS: ${{ secrets.SPORTS_CALENDARS }}
+          SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
+          TZ: Asia/Seoul
+        run: python .github/scripts/build_public.py
+      - name: Save data and logos for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data.json
+            team_logos.json
+            logos/t-*.png
+            thumbs
+          key: m7-data-${{ github.run_id }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

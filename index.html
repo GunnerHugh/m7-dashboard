@@ -262,8 +262,12 @@ function hm(ms){const k=kstDate(ms);return pad(k.getUTCHours())+':'+pad(k.getUTC
 function timeText(s){const ms=Date.parse(s);return mdw(ms)+' '+hm(ms)}
 function ddayN(s){return Math.round((Date.parse(s.slice(0,10))-Date.parse(dayKey()))/86400000)}
 function wxIcon(code,hour){if(code==null||!Number.isFinite(+code))return '';const night=hour!=null&&(hour<7||hour>=18);code=+code;if(code===0)return night?'🌙':'☀️';if(code<=2)return night?'☁️':'🌤️';if(code===3)return '☁️';if(code===45||code===48)return '🌫️';if(code>=71&&code<=77||code===85||code===86)return '🌨️';if(code>=95)return '⛈️';if(code>=51)return '🌧️';return '☁️'}
-const DEMO_MODE=location.hostname.endsWith('.github.io')||new URLSearchParams(location.search).get('demo')==='1';
-$('demoNotice').hidden=!DEMO_MODE;
+// ?demo=1 → sample data. On GitHub Pages → real data.json collected by GitHub Actions (no backend, personal calendar private).
+const DEMO_MODE=new URLSearchParams(location.search).get('demo')==='1';
+const PUBLIC_MODE=!DEMO_MODE&&location.hostname.endsWith('.github.io');
+const NO_BACKEND=DEMO_MODE||PUBLIC_MODE;
+$('demoNotice').hidden=!NO_BACKEND;
+if(PUBLIC_MODE)$('demoNotice').textContent='PUBLIC · 실데이터 30분마다 자동 갱신 · 개인 일정 비공개 · HOME은 예시';
 const demoDevices=[
  {deviceId:'demo-light',name:'거실 전등',room:'거실',type:'light',capabilities:['switch'],status:{switch:'on',temperature:24,unit:'C'}},
  {deviceId:'demo-purifier',name:'공기청정기',room:'거실',type:'purifier',capabilities:['switch'],status:{switch:'on',temperature:24,unit:'C'}},
@@ -299,14 +303,15 @@ function tick(){if(document.hidden)return;setNightMode(nightPreference());const 
  if($('clock').textContent!==text)$('clock').textContent=text;$('seconds').textContent=pad(n.getUTCSeconds());
  const day=dayKey();if(day!==lastDay){lastDay=day;$('date').textContent=`${n.getUTCFullYear()}. ${pad(n.getUTCMonth()+1)}. ${pad(n.getUTCDate())} (${WD[n.getUTCDay()]})`;$('miniCalDay').textContent=n.getUTCDate();$('calIconDay').textContent=n.getUTCDate();renderCalendar();renderSports();if(data)renderExhibitions(data.exhibitions)}
  if(n.getUTCSeconds()===0){applyTheme();renderStatus()}}
-async function getJSON(url,options={},timeout=20000){if(DEMO_MODE)return demoRequest(url,options);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch('.'+url,{...options,signal:controller.signal,cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'연결 오류');return j}finally{clearTimeout(timer)}}
+async function getJSON(url,options={},timeout=20000){if(DEMO_MODE||(PUBLIC_MODE&&url.startsWith('/api/')))return demoRequest(url,options);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch('.'+url,{...options,signal:controller.signal,cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'연결 오류');return j}finally{clearTimeout(timer)}}
 function renderStatus(){
  if(DEMO_MODE){$('dataStatus').textContent='PUBLIC DEMO · 샘플 데이터 · 실제 계정 미연결';$('calendarSyncText').textContent='APPLE CALENDAR SYNCED';$('statusDot').className='status-dot ok';return}
  const stale=!data||Date.now()-Date.parse(data.updated_at)>Math.max(1800,(data.refresh_seconds||900)*2)*1000;const failed=fetchState&&fetchState.ok===false;
- $('dataStatus').textContent=(data?'마지막 수집 '+timeText(data.updated_at):'첫 수집 대기')+(failed?' · '+(fetchState.stage||'')+' 수집 실패 · 이전 캐시 유지':stale?' · 갱신 대기 / 오래된 캐시':' · LOCAL CACHE');
+ $('dataStatus').textContent=(PUBLIC_MODE?'PUBLIC · ':'')+(data?'마지막 수집 '+timeText(data.updated_at):'첫 수집 대기')+(failed?' · '+(fetchState.stage||'')+' 수집 실패 · 이전 캐시 유지':stale?' · 갱신 대기 / 오래된 캐시':' · LOCAL CACHE');
  $('dataStatus').classList.toggle('error',!!failed);$('statusDot').className='status-dot'+(!failed&&!stale&&data?' ok':'');$('statusDot').title=failed?'수집 일부 실패':stale?'오래된 캐시':'최신';
+ if(PUBLIC_MODE){$('dataStatus').textContent+=' · GITHUB ACTIONS';$('calendarSyncText').textContent='APPLE CALENDAR · 비공개';return}
  const synced=data&&data.calendar&&data.calendar.synced;$('calendarSyncText').textContent=synced?((failed||stale)?'APPLE CALENDAR · CACHED':'APPLE CALENDAR SYNCED'):'APPLE CALENDAR · 미연동'}
-async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json'),DEMO_MODE?Promise.resolve({}):getJSON('/team_logos.json')]);if(results[2].status==='fulfilled'&&results[2].value&&typeof results[2].value==='object'){const m={};for(const [k,v] of Object.entries(results[2].value))if(v&&safeImage(v.file))m[k]=v.file;if(JSON.stringify(m)!==JSON.stringify(teamLogos)){teamLogos=m;if(data)renderSports()}}if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
+async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json'),DEMO_MODE?Promise.resolve({}):getJSON('/team_logos.json')]);if(results[2].status==='fulfilled'&&results[2].value&&typeof results[2].value==='object'){const m={};for(const [k,v] of Object.entries(results[2].value))if(v&&safeImage(v.file))m[k]=v.file;if(JSON.stringify(m)!==JSON.stringify(teamLogos)){teamLogos=m;if(data)renderSports()}}if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data&&PUBLIC_MODE){data=makeDemoData();renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
 function locView(w,hNow){const dec=v=>Math.abs(v).toFixed(Math.abs(v)%1?1:0),umb=w.umbrella?'우산 필요':'우산 불필요';
  const deltaWord=w.delta<0?`어제보다 <b>${dec(w.delta)}°</b> 낮음`:w.delta>0?`어제보다 <b>${dec(w.delta)}°</b> 높음`:'어제와 같음';
  const values=w.today.concat(w.yesterday).map(r=>r.temperature),lo=Math.floor(Math.min(...values)),hi=Math.ceil(Math.max(...values)),span=Math.max(1,hi-lo);
@@ -331,13 +336,13 @@ function renderWeather(){const locs=(Array.isArray(data.weather_locations)&&data
  $('weather').innerHTML=`<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#4fb3ff"/><stop offset="1" stop-color="#ffb547"/></linearGradient></defs></svg><div class="wx2">${locs.slice(0,2).map(l=>locView(l,hNow)).join('')}</div>`}
 let refreshing=false;
 async function refreshNow(scope='weather'){if(refreshing)return;refreshing=true;$('wxSpin').classList.add('spin');const prev=$('summary').textContent;$('summary').textContent='업데이트 중…';
- try{if(DEMO_MODE)await new Promise(r=>setTimeout(r,700));else await getJSON('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json','X-M7-Request':'1'},body:JSON.stringify({scope})},45000);
+ try{if(NO_BACKEND)await new Promise(r=>setTimeout(r,700));else await getJSON('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json','X-M7-Request':'1'},body:JSON.stringify({scope})},45000);
   data=null;await loadData();}
  catch(e){$('summary').textContent=prev;$('dataStatus').textContent='업데이트 실패 · '+e.message+' · 이전 데이터 유지';$('dataStatus').classList.add('error')}
  finally{refreshing=false;$('wxSpin').classList.remove('spin')}}
 $('summaryBox').onclick=()=>refreshNow('weather');$('wxRefresh').onclick=()=>refreshNow('weather');
 // ── Calendar connect modal ─────────────────────────────────
-async function loadCalList(){if(DEMO_MODE){$('calList').innerHTML='<p class="tiny">데모에서는 저장되지 않습니다. Mac mini에서 실행하면 바로 연결됩니다.</p>';return}
+async function loadCalList(){if(NO_BACKEND){$('calList').innerHTML='<p class="tiny">공개 사이트에서는 저장되지 않습니다. Mac mini에서 실행하면 바로 연결됩니다.</p>';return}
  try{const r=await getJSON('/api/calendars');$('calList').innerHTML=r.calendars.filter(c=>c.configured).map(c=>`<div class="cal-item"><i style="background:${safeColor(c.color)}"></i><span>${esc(c.name)} <small>· ${c.kind==='sports'?'스포츠':'내 일정'} · ${esc(c.host)}</small></span><button type="button" data-kind="${c.kind}" data-index="${c.index}">연결 해제</button></div>`).join('')||'<p class="tiny">아직 연결된 캘린더가 없습니다.</p>'}
  catch(e){$('calList').innerHTML=`<p class="tiny error">${esc(e.message)}</p>`}}
 function openCal(kind){$('calKind').value=kind==='sports'?'sports':'personal';$('calResult').textContent='';$('calModal').hidden=false;loadCalList();setTimeout(()=>$('calUrl').focus(),0)}
@@ -348,7 +353,7 @@ $('calPaste').onclick=async()=>{try{$('calUrl').value=(await navigator.clipboard
 async function calPost(body){return getJSON('/api/calendars',{method:'POST',headers:{'Content-Type':'application/json','X-M7-Request':'1'},body:JSON.stringify(body)},60000)}
 $('calAdd').onclick=async()=>{const url=$('calUrl').value.trim(),res=$('calResult');res.className='';
  if(!/^(webcal|https):\/\//i.test(url)){res.textContent='webcal:// 또는 https:// 로 시작하는 주소를 넣어 주세요.';res.className='error';return}
- if(DEMO_MODE){res.textContent='데모 모드에서는 저장하지 않습니다.';return}
+ if(NO_BACKEND){res.textContent='공개 사이트에서는 저장하지 않습니다.';return}
  $('calAdd').disabled=true;res.textContent='주소를 확인하고 일정을 불러오는 중…';
  try{const r=await calPost({action:'add',kind:$('calKind').value,url,name:$('calName').value,color:$('calColor').value});res.textContent=`✓ ${r.added} 연결 완료 · 일정을 반영했습니다.`;res.className='ok-text';$('calUrl').value='';$('calName').value='';data=null;await loadData();loadCalList()}
  catch(e){res.textContent=e.message;res.className='error'}finally{$('calAdd').disabled=false}};
@@ -365,7 +370,7 @@ function renderCalendar(){const now=kstDate(),year=now.getUTCFullYear(),month=no
  const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
  $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?md(ms)+' (오늘)':mdw(ms);
   return `<div class="event" style="border-left-color:${c};background:${hexA(c,.13)}"><b style="color:${c}">${esc(label)}</b><span title="${esc(e.title)}">${e.all_day?'':esc(hm(ms))+'&nbsp; '}${esc(e.title)}</span></div>`}).join('')
-  :`<p class="empty">${data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':'캘린더를 연결해 보세요.'}</p>`}
+  :`<p class="empty">${data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?'공개 사이트에서는 개인 일정을 표시하지 않습니다.':'캘린더를 연결해 보세요.'}</p>`}
 const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
 function renderExhibitions(rows=[]){$('exhibitBadge').textContent=rows.some(r=>r.sample)?'SAMPLE':(rows[0]&&rows[0].source)||'';
  $('exhibitionRows').innerHTML=rows.slice(0,4).map(r=>{const pal=TONES[r.palette]?r.palette:'blue',c=TONES[pal],n=ddayN(r.end);
