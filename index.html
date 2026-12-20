@@ -193,7 +193,7 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
   <h3>Mac 캘린더 앱</h3><ol><li>왼쪽 목록의 캘린더에서 <b>우클릭 → 공유 설정…</b></li><li><b>공개 캘린더</b> 체크 → 주소 옆 복사</li><li>오른쪽 <b>붙여넣기</b> 버튼 → <b>연결하기</b></li></ol>
   <p class="tiny" style="margin-top:1.4vh">링크를 아는 사람은 일정을 볼 수 있습니다. 주소는 이 Mac의 config.json에만 저장되고 화면·GitHub에는 노출되지 않습니다.</p></div>
  <div><div id="calUnlockBox" hidden><h3 style="margin-top:0">내 일정 잠금 해제</h3>
-  <p class="tiny" id="calLockInfo">공개 사이트의 개인 일정은 암호화되어 있습니다. 아래 버튼을 누르면 <b>새 창</b>에서 GitHub 로그인 화면이 열립니다. 로그인하면 본인만 볼 수 있는 페이지에 <b>잠금 해제 링크</b>가 있고, 그 링크를 누르면 이 화면이 자동으로 풀립니다. 한 번 풀면 이 브라우저에 기억됩니다.</p>
+  <p class="tiny" id="calLockInfo">공개 사이트의 개인 일정은 암호화되어 있습니다. 아래 버튼을 누르면 <b>새 창</b>에서 GitHub 로그인 화면이 열립니다. 로그인하면 본인만 볼 수 있는 페이지에 <b>잠금 해제 링크</b>가 있고, 그 링크를 누르면 이 화면이 자동으로 풀립니다. 한 번 풀면 이 PC(브라우저)에서는 <b>「잠그기」를 누르기 전까지 계속 열려 있습니다</b>. 30분마다 데이터가 바뀌어도 다시 잠기지 않습니다.</p>
   <div class="btn-row"><button type="button" class="btn primary" id="calGithubBtn">GitHub로 로그인해서 잠금 해제</button></div>
   <label for="calPw" style="margin-top:2.4vh">또는 잠금 비밀번호 직접 입력 · GitHub 계정 비밀번호가 아닙니다</label><input id="calPw" type="password" autocomplete="current-password">
   <div class="btn-row"><button type="button" class="btn" id="calLockBtn">잠그기</button><button type="button" class="btn" id="calUnlockBtn">잠금 해제</button></div>
@@ -267,9 +267,20 @@ async function unseal(blob,pw){const enc=new TextEncoder(),b64=v=>Uint8Array.fro
  if(tag.length!==want.length||tag.some((x,i)=>x!==want[i]))throw new Error('비밀번호가 맞지 않습니다');
  const blocks=await Promise.all(Array.from({length:Math.ceil(ct.length/32)},(_,i)=>{const c=new Uint8Array(4);new DataView(c.buffer).setUint32(0,i);return crypto.subtle.sign('HMAC',ek,cat(nonce,c)).then(x=>new Uint8Array(x))}));
  const pt=new Uint8Array(ct.length);for(let i=0;i<ct.length;i++)pt[i]=ct[i]^blocks[i>>5][i&31];return JSON.parse(new TextDecoder().decode(pt))}
+// A PC that unlocked once stays unlocked: the password and the last decrypted events stay in this
+// browser until 「잠그기」. A failed decrypt never forgets them; the last events stay on screen instead.
+const CAL_CACHE='m7-calcache';
+function cachedEvents(){try{const c=JSON.parse(localStorage.getItem(CAL_CACHE)||'null');return c&&Array.isArray(c.events)?c.events:null}catch(e){return null}}
+function applyEvents(cal,events){cal.events=events;cal.synced=true;cal.unlocked=true}
+// Show what this PC already had while the new data decrypts, so a refresh never flashes "locked".
+function carryUnlocked(prev,next){const cal=next&&next.calendar;if(!PUBLIC_MODE||!cal||!cal.locked||!store.get('m7-calpw',''))return;
+ const events=prev&&prev.calendar&&prev.calendar.unlocked?prev.calendar.events:cachedEvents();if(events)applyEvents(cal,events)}
 async function unlockCalendar(pw){const cal=data&&data.calendar,blob=cal&&cal.locked;if(!blob||!window.crypto||!crypto.subtle)return false;const saved=!pw;pw=pw||store.get('m7-calpw','');if(!pw)return false;
- try{const r=await unseal(blob,pw);if(data&&data.calendar===cal){cal.events=Array.isArray(r.events)?r.events:[];cal.synced=true;cal.unlocked=true}store.set('m7-calpw',pw);renderCalendar();renderStatus();return true}
- catch(e){if(saved)try{localStorage.removeItem('m7-calpw')}catch(_){}throw e}}
+ try{const r=await unseal(blob,pw),events=Array.isArray(r.events)?r.events:[];if(data&&data.calendar===cal)applyEvents(cal,events);store.set('m7-calpw',pw);
+  try{localStorage.setItem(CAL_CACHE,JSON.stringify({at:Date.now(),events}))}catch(_){}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+  renderCalendar();renderStatus();return true}
+ catch(e){if(saved){const old=cachedEvents();if(old&&data&&data.calendar===cal){applyEvents(cal,old);renderCalendar();renderStatus();return true}}throw e}}
 function demoRequest(url,options){if(url==='/data.json')return makeDemoData();if(url==='/fetch_status.json')return {ok:true};if(url==='/exhibitions.json')return makeDemoData().exhibitions;throw Error('데모 경로 없음')}
 let teamLogos={};
 let theme=store.get('m7-theme','auto'), data=null, fetchState=null, lastDay='', dataLoading=false;
@@ -309,7 +320,7 @@ function renderStatus(){
  $('dataStatus').classList.toggle('error',!!failed);$('statusDot').className='status-dot'+(!failed&&!stale&&data?' ok':'');$('statusDot').title=failed?'수집 일부 실패':stale?'오래된 캐시':'최신';
  if(PUBLIC_MODE){$('dataStatus').textContent+=' · GitHub Actions';const c=data&&data.calendar;$('calendarSyncText').textContent=c&&c.unlocked?'캘린더 동기화됨':c&&c.locked?'캘린더 잠김':'캘린더 미연동';return}
  const synced=data&&data.calendar&&data.calendar.synced;$('calendarSyncText').textContent=synced?((failed||stale)?'캘린더 · 이전 데이터':'캘린더 동기화됨'):'캘린더 미연동'}
-async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json'),DEMO_MODE?Promise.resolve({}):getJSON('/team_logos.json')]);if(results[2].status==='fulfilled'&&results[2].value&&typeof results[2].value==='object'){const m={};for(const [k,v] of Object.entries(results[2].value))if(v&&safeImage(v.file))m[k]=v.file;if(JSON.stringify(m)!==JSON.stringify(teamLogos)){teamLogos=m;if(data)renderSports()}}if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports();if(PUBLIC_MODE)unlockCalendar().catch(()=>{})}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data&&PUBLIC_MODE){data=makeDemoData();renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
+async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json'),DEMO_MODE?Promise.resolve({}):getJSON('/team_logos.json')]);if(results[2].status==='fulfilled'&&results[2].value&&typeof results[2].value==='object'){const m={};for(const [k,v] of Object.entries(results[2].value))if(v&&safeImage(v.file))m[k]=v.file;if(JSON.stringify(m)!==JSON.stringify(teamLogos)){teamLogos=m;if(data)renderSports()}}if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;if(changed)carryUnlocked(data,next);data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports();if(PUBLIC_MODE)unlockCalendar().catch(()=>{})}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data&&PUBLIC_MODE){data=makeDemoData();renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
 function locView(w,hNow){const dec=v=>Math.abs(v).toFixed(Math.abs(v)%1?1:0),umb=w.umbrella?'우산 필요':'우산 불필요';
  const deltaWord=w.delta<0?`어제보다 <b>${dec(w.delta)}°</b> 낮음`:w.delta>0?`어제보다 <b>${dec(w.delta)}°</b> 높음`:'어제와 같음';
  const values=w.today.concat(w.yesterday).map(r=>r.temperature),lo=Math.floor(Math.min(...values)),hi=Math.ceil(Math.max(...values)),span=Math.max(1,hi-lo);
@@ -359,7 +370,7 @@ const UNLOCK_REPO='https://github.com/login?return_to='+encodeURIComponent('/'+(
 $('calGithubBtn').onclick=()=>{const w=window.open(UNLOCK_REPO,'_blank');if(w)w.opener=null;else location.href=UNLOCK_REPO;$('calPwResult').textContent='새 창에서 GitHub에 로그인한 뒤 「내 일정 잠금 해제하기」를 누르세요. 이 화면도 자동으로 풀립니다.';$('calPwResult').className=''};
 // Another tab stored the key (unlock link opened there): unlock this tab too.
 window.addEventListener('storage',e=>{if(e.key==='m7-calpw'&&e.newValue&&PUBLIC_MODE)unlockCalendar().then(ok=>{if(ok&&!$('calModal').hidden){$('calPwResult').textContent=`✓ 잠금 해제 · 일정 ${data.calendar.events.length}건`;$('calPwResult').className='ok-text'}}).catch(()=>{})});
-$('calLockBtn').onclick=()=>{try{localStorage.removeItem('m7-calpw')}catch(_){}if(data&&data.calendar){data.calendar.events=[];data.calendar.unlocked=false;data.calendar.synced=false}renderCalendar();renderStatus();$('calPwResult').textContent='잠갔습니다. 이 브라우저에서 비밀번호를 지웠습니다.';$('calPwResult').className=''};
+$('calLockBtn').onclick=()=>{try{localStorage.removeItem('m7-calpw');localStorage.removeItem(CAL_CACHE)}catch(_){}if(data&&data.calendar){data.calendar.events=[];data.calendar.unlocked=false;data.calendar.synced=false}renderCalendar();renderStatus();$('calPwResult').textContent='잠갔습니다. 이 브라우저에서 비밀번호를 지웠습니다.';$('calPwResult').className=''};
 function closeCal(){$('calModal').hidden=true}
 $('calPrev').onclick=()=>shiftMonth(-1);$('calNext').onclick=()=>shiftMonth(1);$('calToday').onclick=()=>shiftMonth(0);
 $('calendarSync').onclick=()=>openCal('personal');document.querySelectorAll('[data-open-cal]').forEach(b=>b.onclick=()=>openCal(b.dataset.openCal));
