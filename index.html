@@ -254,6 +254,8 @@ const DEMO_MODE=new URLSearchParams(location.search).get('demo')==='1';
 const PUBLIC_MODE=!DEMO_MODE&&location.hostname.endsWith('.github.io');
 const NO_BACKEND=DEMO_MODE||PUBLIC_MODE;
 $('demoNotice').hidden=!NO_BACKEND;
+// One-tap unlock link: …/#k=PASSWORD. The fragment never reaches the server; it is stored in this browser and removed from the address bar.
+if(PUBLIC_MODE&&/^#k=/.test(location.hash)){try{const k=decodeURIComponent(location.hash.slice(3));if(k)store.set('m7-calpw',k)}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
 if(PUBLIC_MODE)$('demoNotice').textContent='PUBLIC · 실데이터 30분마다 자동 갱신 · 개인 일정 비공개';
 function makeDemoData(){const today=dayKey(),midnight=Date.parse(today+'T00:00:00+09:00'),at=(days,hour=10,min=0)=>new Date(midnight+days*86400000+hour*3600000+min*60000).toISOString();
  const series=(days,off)=>Array.from({length:24},(_,h)=>({time:dayKey(new Date(midnight+days*86400000))+'T'+pad(h)+':00',temperature:Math.round((-1.5+3*Math.sin((h-9)*Math.PI/12)+off)*10)/10,rain:10,code:[1,3,2,3,1][Math.floor(h/5)]}));
