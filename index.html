@@ -185,11 +185,12 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
   <h3>Mac 캘린더 앱</h3><ol><li>왼쪽 목록의 캘린더에서 <b>우클릭 → 공유 설정…</b></li><li><b>공개 캘린더</b> 체크 → 주소 옆 복사</li><li>오른쪽 <b>붙여넣기</b> 버튼 → <b>연결하기</b></li></ol>
   <p class="tiny" style="margin-top:1.4vh">링크를 아는 사람은 일정을 볼 수 있습니다. 주소는 이 Mac의 config.json에만 저장되고 화면·GitHub에는 노출되지 않습니다.</p></div>
  <div><div id="calUnlockBox" hidden><h3 style="margin-top:0">내 일정 잠금 해제</h3>
-  <p class="tiny" id="calLockInfo">공개 사이트의 개인 일정은 암호화되어 있습니다. GitHub에 설정한 비밀번호를 넣으면 <b>이 브라우저에서만</b> 보이고, 다음부터 자동으로 열립니다.</p>
-  <label for="calPw">비밀번호</label><input id="calPw" type="password" autocomplete="current-password">
-  <div class="btn-row"><button type="button" class="btn" id="calLockBtn">잠그기</button><button type="button" class="btn primary" id="calUnlockBtn">잠금 해제</button></div>
+  <p class="tiny" id="calLockInfo">공개 사이트의 개인 일정은 암호화되어 있습니다. 아래 버튼을 누르면 <b>새 창</b>에서 GitHub 로그인 화면이 열립니다. 로그인하면 본인만 볼 수 있는 페이지에 <b>잠금 해제 링크</b>가 있고, 그 링크를 누르면 이 화면이 자동으로 풀립니다. 한 번 풀면 이 브라우저에 기억됩니다.</p>
+  <div class="btn-row"><button type="button" class="btn primary" id="calGithubBtn">GitHub로 로그인해서 잠금 해제</button></div>
+  <label for="calPw" style="margin-top:2.4vh">또는 잠금 비밀번호 직접 입력 · GitHub 계정 비밀번호가 아닙니다</label><input id="calPw" type="password" autocomplete="current-password">
+  <div class="btn-row"><button type="button" class="btn" id="calLockBtn">잠그기</button><button type="button" class="btn" id="calUnlockBtn">잠금 해제</button></div>
   <div id="calPwResult" role="status" aria-live="polite"></div>
-  <p class="tiny" style="margin-top:1.4vh">캘린더 주소를 바꾸려면 Mac 터미널에서 <code>gh secret set PERSONAL_CALENDARS -R GunnerHugh/m7-dashboard</code> 를 실행해 새 공개 캘린더 링크를 붙여 넣으세요. 30분 안에 반영됩니다.</p></div>
+  <p class="tiny" style="margin-top:1.4vh">관리자용: 캘린더 주소를 바꾸려면 Mac 터미널에서 <code>gh secret set PERSONAL_CALENDARS -R GunnerHugh/m7-dashboard</code> 를 실행해 새 공개 캘린더 링크를 붙여 넣으세요. 30분 안에 반영됩니다.</p></div>
  <div id="calAddBox"><h3 style="margin-top:0">새 캘린더</h3>
   <label for="calUrl">캘린더 주소 (webcal:// 또는 https://…ics)</label><input id="calUrl" type="url" autocomplete="off" spellcheck="false" placeholder="webcal://p00-caldav.icloud.com/published/2/…">
   <div class="form-row"><div><label for="calName">이름</label><input id="calName" maxlength="40" placeholder="예: 내 일정, SPURS"></div>
@@ -343,6 +344,11 @@ $('calUnlockBtn').onclick=async()=>{const res=$('calPwResult'),pw=$('calPw').val
  if(!(data&&data.calendar&&data.calendar.locked)){res.textContent='잠긴 일정이 아직 없습니다. GitHub 설정 후 30분 안에 올라옵니다.';res.className='error';return}
  $('calUnlockBtn').disabled=true;res.textContent='여는 중…';try{await unlockCalendar(pw);$('calPw').value='';res.textContent=`✓ 잠금 해제 · 일정 ${data.calendar.events.length}건을 불러왔습니다.`;res.className='ok-text'}catch(e){res.textContent=e.message;res.className='error'}finally{$('calUnlockBtn').disabled=false}};
 $('calPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('calUnlockBtn').click()});
+// GitHub sign-in route: the unlock link lives in the owner's private repo (404 for everyone else).
+const UNLOCK_REPO='https://github.com/'+(location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'GunnerHugh')+'/m7-dashboard-unlock#readme';
+$('calGithubBtn').onclick=()=>{const w=window.open(UNLOCK_REPO,'_blank','noopener');if(!w)location.href=UNLOCK_REPO;$('calPwResult').textContent='새 창에서 GitHub에 로그인한 뒤 「내 일정 잠금 해제하기」를 누르세요. 이 화면도 자동으로 풀립니다.';$('calPwResult').className=''};
+// Another tab stored the key (unlock link opened there): unlock this tab too.
+window.addEventListener('storage',e=>{if(e.key==='m7-calpw'&&e.newValue&&PUBLIC_MODE)unlockCalendar().then(ok=>{if(ok&&!$('calModal').hidden){$('calPwResult').textContent=`✓ 잠금 해제 · 일정 ${data.calendar.events.length}건`;$('calPwResult').className='ok-text'}}).catch(()=>{})});
 $('calLockBtn').onclick=()=>{try{localStorage.removeItem('m7-calpw')}catch(_){}if(data&&data.calendar){data.calendar.events=[];data.calendar.unlocked=false;data.calendar.synced=false}renderCalendar();renderStatus();$('calPwResult').textContent='잠갔습니다. 이 브라우저에서 비밀번호를 지웠습니다.';$('calPwResult').className=''};
 function closeCal(){$('calModal').hidden=true}
 $('calPrev').onclick=()=>shiftMonth(-1);$('calNext').onclick=()=>shiftMonth(1);$('calToday').onclick=()=>shiftMonth(0);
@@ -373,7 +379,7 @@ function renderCalendar(){const now=kstDate(),base=new Date(Date.UTC(now.getUTCF
  const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
  $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?'오늘':mdw(ms);
   return `<div class="event"><span class="d${k===today?' is-today':''}"><i style="background:${c}"></i>${esc(label)}</span><span class="t">${e.all_day?'종일':esc(hm(ms))}</span><span class="n" title="${esc(e.title)}">${esc(e.title)}</span></div>`}).join('')
-  :`<p class="empty">${PUBLIC_MODE&&data&&data.calendar&&data.calendar.locked&&!data.calendar.unlocked?'내 일정이 잠겨 있습니다 · 위의 캘린더 상태를 눌러 비밀번호를 입력하세요.':data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'내 일정이 잠겨 있습니다 · 위의 캘린더 상태를 눌러 비밀번호를 입력하세요.':'내 일정이 아직 연결되지 않았습니다 · 위의 캘린더 상태를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
+  :`<p class="empty">${PUBLIC_MODE&&data&&data.calendar&&data.calendar.locked&&!data.calendar.unlocked?'내 일정이 잠겨 있습니다 · 위의 「캘린더 잠김」을 눌러 GitHub로 잠금 해제하세요.':data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'내 일정이 잠겨 있습니다 · 위의 「캘린더 잠김」을 눌러 GitHub로 잠금 해제하세요.':'내 일정이 아직 연결되지 않았습니다 · 위의 캘린더 상태를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
 const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
 function renderExhibitions(rows=[]){$('exhibitBadge').textContent=rows.some(r=>r.sample)?'샘플':(rows[0]&&rows[0].source)||'';
  $('exhibitionRows').innerHTML=rows.slice(0,4).map(r=>{const pal=TONES[r.palette]?r.palette:'blue',c=TONES[pal],n=ddayN(r.end);
