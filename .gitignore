@@ -6,3 +6,6 @@ fetch_status.json
 .run/
 __pycache__/
 .DS_Store
+thumbs/
+logos/t-*.png
+team_logos.json

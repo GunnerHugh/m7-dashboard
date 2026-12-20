@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """M7 collector. Python 3.9+, standard library only; atomic last-good snapshots."""
 import argparse
+import hashlib
+import subprocess
+import unicodedata
 import calendar
 import json
 import math
@@ -9,7 +12,7 @@ from pathlib import Path
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -295,6 +298,26 @@ def parse_ics(text, source, now, end, default_zone="Asia/Seoul", window_start=No
     return sorted(result, key=lambda e: e["start"])
 
 
+LEAGUES = (("champions league", "CHAMPIONS LEAGUE"), ("europa league", "EUROPA LEAGUE"),
+           ("conference league", "CONFERENCE LEAGUE"), ("premier league", "PREMIER LEAGUE"),
+           ("laliga", "LA LIGA"), ("la liga", "LA LIGA"), ("serie a", "SERIE A"), ("bundesliga", "BUNDESLIGA"),
+           ("ligue 1", "LIGUE 1"), ("copa del rey", "COPA DEL REY"), ("fa cup", "FA CUP"), ("carabao", "EFL CUP"),
+           ("efl cup", "EFL CUP"), ("league cup", "EFL CUP"), ("dfb-pokal", "DFB-POKAL"), ("dfb pokal", "DFB-POKAL"),
+           ("coppa italia", "COPPA ITALIA"), ("supercopa", "SUPERCOPA"), ("supercoppa", "SUPERCOPPA"),
+           ("club world cup", "CLUB WORLD CUP"), ("formula 1", "FORMULA 1"), ("grand prix", "FORMULA 1"),
+           ("friendly", "FRIENDLY"), ("kbo", "KBO"), ("v-league", "V-LEAGUE"), ("nba", "NBA"))
+
+
+def detect_league(event, source):
+    """Competition from the event's own text (summary, then the start of its description), else the feed default."""
+    for text in (first(event, "SUMMARY"), first(event, "CATEGORIES"), first(event, "DESCRIPTION")[:240]):
+        low = unescape(text).lower()
+        for key, label in LEAGUES:
+            if key in low:
+                return label
+    return source.get("league") or source.get("name", "")
+
+
 def expand_event(uid, rid, event, overrides, source, end, lower, default_zone):
     result = []
     if first(event, "STATUS") == "CANCELLED":
@@ -325,7 +348,8 @@ def expand_event(uid, rid, event, overrides, source, end, lower, default_zone):
                        "location": unescape(first(event, "LOCATION")),
                        "start": occurrence.astimezone(KST).isoformat(),
                        "end": final.astimezone(KST).isoformat(), "all_day": all_day,
-                       "calendar": source["name"], "color": source.get("color", "#a797ee")})
+                       "calendar": source["name"], "league": detect_league(event, source),
+                       "color": source.get("color", "#a797ee")})
     return result
 
 
@@ -337,7 +361,7 @@ def fetch_calendars(cfg, key, now, previous=None):
     old_events = (previous or {}).get("events", []) if isinstance(previous, dict) else []
     for source in cfg.get(key, []):
         url = source.get("url", "").strip()
-        row = {"name": source["name"], "configured": bool(url)}
+        row = {"name": source["name"], "configured": bool(url), "league": source.get("league", "")}
         sources.append(row)
         if not url:
             continue
@@ -357,8 +381,11 @@ def fetch_calendars(cfg, key, now, previous=None):
             "synced": any(s.get("ok") for s in sources)}
 
 
-def fetch_exhibitions(cfg, now):
-    """Replace only this adapter to integrate a future public exhibition API."""
+EXHIBITION_API = "http://openapi.seoul.go.kr:8088/{key}/json/culturalEventInfo/1/{count}/{code}/"
+THUMBS = "thumbs"
+
+
+def local_exhibitions():
     rows = read_json(BASE / "exhibitions.json")
     if not isinstance(rows, list):
         raise ValueError("전시 목록 형식 오류")
@@ -367,6 +394,170 @@ def fetch_exhibitions(cfg, now):
         if not row.get("title") or not row.get("museum"):
             raise ValueError("전시 필수값 누락")
     return rows
+
+
+def cache_thumbnail(url, timeout=12):
+    """Store a small local copy (CSP allows only same-origin images). sips is a macOS built-in."""
+    if not url or not re.match(r"^https?://", url):
+        return ""
+    name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".jpg"
+    folder = BASE / THUMBS
+    folder.mkdir(exist_ok=True)
+    target = folder / name
+    if not target.exists():
+        request = Request(url, headers={"User-Agent": "M7Dashboard/1.1"})
+        with urlopen(request, timeout=timeout) as response:
+            raw = response.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES or not raw[:3] in (b"\xff\xd8\xff", b"\x89PN", b"GIF", b"RIF"):
+            return ""
+        temp = target.with_suffix(".tmp")
+        temp.write_bytes(raw)
+        try:
+            subprocess.run(["sips", "-s", "format", "jpeg", "-Z", "180", str(temp), "--out", str(target)],
+                           check=True, capture_output=True, timeout=20)
+            temp.unlink()
+        except (OSError, subprocess.SubprocessError):
+            os.replace(temp, target)
+    return THUMBS + "/" + name
+
+
+def fetch_exhibitions(cfg, now):
+    """Current art exhibitions from Seoul Open Data Plaza (culturalEventInfo, 전시/미술).
+    The public 'sample' key returns at most 5 rows; a free personal key returns up to 1000."""
+    if cfg.get("exhibition_source", "seoul") != "seoul":
+        return local_exhibitions()
+    key = str(cfg.get("seoul_api_key") or "sample").strip()
+    url = EXHIBITION_API.format(key=quote(key, safe=""), count=5 if key == "sample" else 300,
+                                code=quote("전시/미술", safe=""))
+    with urlopen(Request(url, headers={"User-Agent": "M7Dashboard/1.1"}), timeout=cfg.get("request_timeout", 12)) as r:
+        body = json.loads(r.read(MAX_BYTES).decode("utf-8"))
+    rows = body.get("culturalEventInfo", {}).get("row", [])
+    today = now.date()
+    picked, seen = [], set()
+    for row in rows:
+        try:
+            start = datetime.strptime(str(row.get("STRTDATE", ""))[:10], "%Y-%m-%d").date()
+            end = datetime.strptime(str(row.get("END_DATE", ""))[:10], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        # Running now (or opening within a week), and a real exhibition rather than a one-day program.
+        if end < today or start > today + timedelta(days=7) or (end - start).days < 6:
+            continue
+        raw_title = re.sub(r"\s+", " ", str(row.get("TITLE", ""))).strip()
+        bracket = re.match(r"^\[([^\]]+)\]\s*(.*)$", raw_title)
+        title = (bracket.group(2) if bracket else raw_title).strip() or raw_title
+        museum = (bracket.group(1) if bracket else "") or str(row.get("PLACE", "")).strip()
+        if not title or title in seen:
+            continue
+        seen.add(title)
+        picked.append({"title": title, "museum": museum[:40], "start": start.isoformat(), "end": end.isoformat(),
+                       "img_url": row.get("MAIN_IMG", ""), "gu": row.get("GUNAME", ""), "sample": False})
+    picked.sort(key=lambda x: x["start"], reverse=True)          # most recently opened first
+    palettes = ["violet", "blue", "peach", "green"]
+    result = []
+    for i, row in enumerate(picked[:4]):
+        try:
+            row["image"] = cache_thumbnail(row.pop("img_url"), cfg.get("request_timeout", 12))
+        except Exception:
+            row["image"] = ""
+        row["palette"] = palettes[i % 4]
+        row["source"] = "서울 열린데이터광장"
+        result.append(row)
+    if not result:
+        return local_exhibitions()
+    return result
+
+
+# ── Team logos (TheSportsDB, free key 123) ───────────────────────────────
+LOGO_INDEX = "team_logos.json"
+
+
+def norm_team(name):
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+
+def clean_match_title(title):
+    title = re.sub(r"^[^\w]+", "", title)
+    title = re.sub(r"\s*\[[^\]]*\]", "", title)
+    title = re.sub(r"\s*\((?:time\s*)?tbc\)|\s+TBC$", "", title, flags=re.I)
+    return title.strip()
+
+
+def match_teams(title):
+    parts = re.split(r"\s+(?:vs\.?|v\.?|@|[-–|])\s+", clean_match_title(title), flags=re.I)
+    return [p.strip() for p in parts[:2]] if len(parts) >= 2 else []
+
+
+def logo_variants(name):
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    short = re.sub(r"\b(FC|CF|AFC|SC|AC|RC|RCD|CD|SSC|SS|AS|US)\b\.?", "", ascii_name).replace(" de ", " ")
+    short = re.sub(r"\s+", " ", short).strip()
+    out = []
+    for v in (name, ascii_name, short, short.replace(" and ", " & ")):
+        if v and v not in out:
+            out.append(v)
+    return out
+
+
+def lookup_badge(name, timeout=10):
+    """Return a badge URL only for an exact (normalised) team-name match."""
+    wanted = {norm_team(v) for v in logo_variants(name)}
+    for variant in logo_variants(name):
+        url = "https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=" + quote(variant)
+        with urlopen(Request(url, headers={"User-Agent": "M7Dashboard/1.1"}), timeout=timeout) as r:
+            teams = json.loads(r.read(MAX_BYTES).decode("utf-8")).get("teams") or []
+        time.sleep(2.2)  # free tier: 30 requests/minute
+        for team in teams:
+            names = [team.get("strTeam") or ""] + str(team.get("strTeamAlternate") or "").split(",")
+            if team.get("strBadge") and any(norm_team(n) in wanted for n in names if n.strip()):
+                return team["strBadge"]
+    return ""
+
+
+def update_team_logos(data, limit=8, timeout=10):
+    """Download transparent PNG badges for teams in upcoming fixtures. Misses are retried after 7 days."""
+    path = BASE / LOGO_INDEX
+    try:
+        index = read_json(path)
+    except (OSError, ValueError):
+        index = {}
+    teams = []
+    for event in (data.get("sports") or {}).get("events", []):
+        if event.get("league") == "FORMULA 1":
+            continue
+        for team in match_teams(event.get("title", "")):
+            if team not in teams:
+                teams.append(team)
+    done, changed = 0, False
+    for team in teams:
+        entry = index.get(team) or {}
+        if entry.get("file") and (BASE / entry["file"]).exists():
+            continue
+        if entry.get("miss") and time.time() - entry["miss"] < 7 * 86400:
+            continue
+        if done >= limit:
+            break
+        done += 1
+        try:
+            badge = lookup_badge(team, timeout)
+            if not badge:
+                index[team] = {"miss": time.time()}
+            else:
+                (BASE / "logos").mkdir(exist_ok=True)
+                rel = "logos/t-" + hashlib.sha1(team.encode()).hexdigest()[:12] + ".png"
+                with urlopen(Request(badge + "/small", headers={"User-Agent": "M7Dashboard/1.1"}), timeout=timeout) as r:
+                    raw = r.read(MAX_BYTES + 1)
+                if raw[:4] != b"\x89PNG" or len(raw) > MAX_BYTES:
+                    raise ValueError("PNG 아님")
+                (BASE / rel).write_bytes(raw)
+                index[team] = {"file": rel}
+        except Exception:
+            index[team] = {"miss": time.time()}
+        changed = True
+    if changed or not path.exists():
+        atomic_json(path, index)
+    return {k: v["file"] for k, v in index.items() if v.get("file")}
 
 
 def previous_snapshot():
@@ -454,6 +645,10 @@ def main():
             ok = collect(cfg, only=None if full else {"weather"})
             if full:
                 last_full = time.monotonic()
+                try:
+                    update_team_logos(previous_snapshot(), timeout=cfg.get("request_timeout", 12))
+                except Exception as exc:
+                    print("로고 갱신 건너뜀:", type(exc).__name__, flush=True)
         except Exception as exc:
             print("설정/저장 오류:", type(exc).__name__, flush=True)
             ok = False

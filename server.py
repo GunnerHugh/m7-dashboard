@@ -236,10 +236,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(503, {"error": "기기 설정을 확인하세요"})
             return
         relative = "index.html" if path == "/" else path.lstrip("/")
-        permitted = relative in ("index.html", "data.json", "fetch_status.json", "exhibitions.json")
+        permitted = relative in ("index.html", "data.json", "fetch_status.json", "exhibitions.json", "team_logos.json")
         target = (BASE / relative).resolve()
-        if relative.startswith("logos/") and target.suffix.lower() in (".svg", ".png", ".jpg", ".jpeg", ".webp"):
-            permitted = (BASE / "logos").resolve() in target.parents
+        for folder in ("logos", "thumbs"):
+            if relative.startswith(folder + "/") and target.suffix.lower() in (".svg", ".png", ".jpg", ".jpeg", ".webp"):
+                permitted = (BASE / folder).resolve() in target.parents
         # Resolved symlinks must remain within the intended directory.
         if not permitted or target != (BASE / relative).absolute() or BASE not in target.parents or not target.is_file():
             self.json_response(404, {"error": "파일 없음"})

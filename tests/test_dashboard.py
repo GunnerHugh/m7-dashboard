@@ -102,7 +102,8 @@ class CollectorTests(unittest.TestCase):
             path = Path(folder) / "data.json"
             original = b'{"previous":"cached"}\n'
             path.write_bytes(original)
-            with patch.object(f, "fetch_weather", side_effect=TimeoutError("private URL must not appear")):
+            with patch.object(f, "fetch_weather", side_effect=TimeoutError("private URL must not appear")), \
+                    patch.object(f, "fetch_exhibitions", return_value=[]):
                 self.assertFalse(f.collect({}, NOW))
             self.assertEqual(path.read_bytes(), original)
             status = f.read_json(Path(folder) / "fetch_status.json")
@@ -303,6 +304,39 @@ class WeatherOnlyTests(unittest.TestCase):
             data = f.read_json(Path(folder) / "data.json")
             self.assertEqual(data["calendar"], old_cal)
             self.assertEqual(len(data["weather_locations"]), 2)
+
+
+class LeagueAndLogoTests(unittest.TestCase):
+    def test_league_from_description_then_feed_default(self):
+        src = {"name": "ATLÉTICO", "league": "LA LIGA"}
+        rows = f.parse_ics(ics("UID:a\nSUMMARY:Spurs v Arsenal\nDESCRIPTION:Premier League | live\nDTSTART:20261221T010000Z",
+                               "UID:b\nSUMMARY:Atlético Madrid - Rayo Vallecano\nDTSTART:20261222T010000Z",
+                               "UID:c\nSUMMARY:Arsenal v Sabah\nDESCRIPTION:Arsenal Stadium\\, London  UEFA Champions League League phase\nDTSTART:20261223T010000Z"),
+                           src, NOW, NOW + timedelta(days=14))
+        self.assertEqual([r["league"] for r in rows], ["PREMIER LEAGUE", "LA LIGA", "CHAMPIONS LEAGUE"])
+
+    def test_match_title_cleanup(self):
+        self.assertEqual(f.match_teams("⚽️ Real Sociedad vs FC Barcelona  (Time TBC)"), ["Real Sociedad", "FC Barcelona"])
+        self.assertEqual(f.match_teams(" AC Milan - Roma [Serie A] TBC"), ["AC Milan", "Roma"])
+        self.assertEqual(f.match_teams("Newcastle United v Manchester City - Premier League"), ["Newcastle United", "Manchester City"])
+        self.assertEqual(f.match_teams("🏁 FORMULA 1 GRAND PRIX"), [])
+
+
+class ExhibitionTests(unittest.TestCase):
+    def test_seoul_rows_filtered_and_cleaned(self):
+        rows = [{"TITLE": "[서울시립미술관] 새 전시", "PLACE": "1층", "STRTDATE": "2026-12-18 00:00:00.0", "END_DATE": "2027-03-01 00:00:00.0", "MAIN_IMG": ""},
+                {"TITLE": "하루 행사", "PLACE": "X", "STRTDATE": "2026-12-20 00:00:00.0", "END_DATE": "2026-12-20 00:00:00.0", "MAIN_IMG": ""},
+                {"TITLE": "끝난 전시", "PLACE": "Y", "STRTDATE": "2026-10-01 00:00:00.0", "END_DATE": "2026-12-01 00:00:00.0", "MAIN_IMG": ""}]
+        body = json.dumps({"culturalEventInfo": {"row": rows}}).encode()
+
+        class Fake:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n=-1): return body
+        with patch.object(f, "urlopen", return_value=Fake()):
+            result = f.fetch_exhibitions({}, NOW)
+        self.assertEqual([(r["title"], r["museum"], r["end"]) for r in result], [("새 전시", "서울시립미술관", "2027-03-01")])
+        self.assertFalse(result[0]["sample"])
 
 
 if __name__ == "__main__":
