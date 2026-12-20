@@ -7,13 +7,17 @@
 /* Monochrome + one: black/white with a single mint field. No glass, no gradients, no emoji. */
 :root[data-theme="light"]{color-scheme:light;--bg:#fff;--ink:#0b0b0b;--muted:#6e6e6e;--faint:#b4b4b4;--line:#e7e7e7;--rule:#0b0b0b;
  --field:#b8f5d0;--field-ink:#0b0b0b;--field-muted:rgba(11,11,11,.58);--field-line:rgba(11,11,11,.16);--mint:#0b0b0b;--today-bg:#0b0b0b;--today-ink:#fff;
- --holiday:#e5484d;--danger:#d92d3a;--ok:#0a7d4b;--soft:#f3f3f3;--modal:#fff;--scrim:rgba(0,0,0,.35)}
+ --holiday:#e5484d;--danger:#d92d3a;--ok:#0a7d4b;--soft:#f3f3f3;--modal:#fff;--scrim:rgba(0,0,0,.35);
+ --warm:#d4532b;--cool:#1f6fd1;--umb-bg:#0b0b0b;--umb-ink:#fff;
+ --wash:radial-gradient(70% 60% at 0% 0%,rgba(184,245,208,.42),transparent 70%),radial-gradient(60% 55% at 100% 100%,rgba(255,214,186,.38),transparent 72%),radial-gradient(50% 50% at 100% 0%,rgba(206,214,255,.30),transparent 70%),linear-gradient(180deg,#fdfdfc,#f7f6f3)}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0a0a0a;--ink:#f1f1f1;--muted:#8d8d8d;--faint:#4d4d4d;--line:#202020;--rule:#f1f1f1;
  --field:#111;--field-ink:#f1f1f1;--field-muted:#8d8d8d;--field-line:#262626;--mint:#b8f5d0;--today-bg:#b8f5d0;--today-ink:#0a0a0a;
- --holiday:#ff6b6f;--danger:#ff6b6f;--ok:#b8f5d0;--soft:#171717;--modal:#121212;--scrim:rgba(0,0,0,.6)}
+ --holiday:#ff6b6f;--danger:#ff6b6f;--ok:#b8f5d0;--soft:#171717;--modal:#121212;--scrim:rgba(0,0,0,.6);
+ --warm:#ffa37a;--cool:#8ab8ff;--umb-bg:#b8f5d0;--umb-ink:#0a0a0a;
+ --wash:radial-gradient(70% 60% at 0% 0%,rgba(46,120,92,.22),transparent 70%),radial-gradient(60% 55% at 100% 100%,rgba(92,62,140,.20),transparent 72%),radial-gradient(50% 50% at 100% 0%,rgba(40,70,130,.16),transparent 70%),linear-gradient(180deg,#0b0b0c,#08080a)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"SF Pro Display","Apple SD Gothic Neo","Segoe UI",sans-serif;
+body{margin:0;background:var(--wash),var(--bg);background-attachment:fixed;color:var(--ink);font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"SF Pro Display","Apple SD Gothic Neo","Segoe UI",sans-serif;
  font-size:clamp(12px,.88vw,19px);line-height:1.4;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}button:disabled{opacity:.45;cursor:wait}
@@ -27,9 +31,13 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:2vw}
 #clock{font-size:clamp(64px,6.4vw,140px);font-weight:600;letter-spacing:-.055em;line-height:.82}
 #seconds{font-size:clamp(14px,1.05vw,22px);font-weight:500;color:var(--faint);width:1.6em;margin-top:.15em}
 .today-block{padding-bottom:.2vh}
-#date{font-size:clamp(18px,1.45vw,30px);font-weight:600;letter-spacing:-.02em}
-.summary{margin-top:.6vh;display:inline-flex;align-items:center;gap:.5em;font-size:1em;color:var(--muted)}
-.summary:hover{color:var(--ink)}
+#date{font-size:clamp(13px,.95vw,20px);font-weight:500;color:var(--muted);letter-spacing:-.01em}
+.summary{margin-top:.9vh;display:inline-flex;align-items:center;gap:.55em;font-size:clamp(18px,1.55vw,34px);font-weight:600;letter-spacing:-.025em;color:var(--ink)}
+.summary #summaryIcon .g{stroke-width:1.5}
+.summary .delta{white-space:nowrap}.summary .delta.up{color:var(--warm)}.summary .delta.down{color:var(--cool)}
+.summary .umb{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;padding:.12em .6em;border-radius:999px;font-size:.86em;border:1.5px solid var(--line);color:var(--muted)}
+.summary .umb.need{background:var(--umb-bg);border-color:var(--umb-bg);color:var(--umb-ink)}
+.summary:hover .delta{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
 .status-dot{width:.45em;height:.45em;border-radius:50%;background:var(--faint);display:inline-block}.status-dot.ok{background:var(--ok)}
 .header-right{display:flex;align-items:center;gap:1.6vw;font-size:.92em;color:var(--muted);padding-bottom:.4vh}
 .segmented{display:flex;gap:1.1em}
@@ -321,14 +329,15 @@ function locView(w,hNow){const dec=v=>Math.abs(v).toFixed(Math.abs(v)%1?1:0),umb
 function renderWeather(){const locs=(Array.isArray(data.weather_locations)&&data.weather_locations.length?data.weather_locations:[data.weather]).filter(w=>w&&Array.isArray(w.today)&&w.today.length);if(!locs.length)return;
  const hNow=kstDate().getUTCHours(),w=locs[0],signed=(w.delta>0?'+':w.delta<0?'−':'±')+Math.abs(w.delta).toFixed(Math.abs(w.delta)%1?1:0);
  const anyUmb=locs.some(l=>l.umbrella),icon=wxIcon(w.code,hNow);
- $('summary').textContent=`어제보다 ${signed}°C · ${anyUmb?'우산 필요':'우산 불필요'}`;$('summaryIcon').innerHTML=icon;
+ const UMB='<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6.5a2 2 0 0 1-4 0"/><path d="M12 3v0"/></svg>';
+ $('summary').innerHTML=`<span class="delta ${w.delta>0?'up':w.delta<0?'down':''}">어제보다 ${esc(signed)}°</span> <span class="umb${anyUmb?' need':''}">${UMB}${anyUmb?'우산 챙기세요':'우산 불필요'}</span>`;$('summaryIcon').innerHTML=icon;
  const at=data.weather_updated_at||data.updated_at;$('wxUpdated').textContent=at?hm(Date.parse(at))+' 기준':'';
  $('weather').innerHTML=`<div class="wx2">${locs.slice(0,2).map(l=>locView(l,hNow)).join('')}</div>`}
 let refreshing=false;
-async function refreshNow(scope='weather'){if(refreshing)return;refreshing=true;$('wxSpin').classList.add('spin');const prev=$('summary').textContent;$('summary').textContent='업데이트 중…';
+async function refreshNow(scope='weather'){if(refreshing)return;refreshing=true;$('wxSpin').classList.add('spin');const prev=$('summary').innerHTML;$('summary').textContent='업데이트 중…';
  try{if(NO_BACKEND)await new Promise(r=>setTimeout(r,700));else await getJSON('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json','X-M7-Request':'1'},body:JSON.stringify({scope})},45000);
   data=null;await loadData();}
- catch(e){$('summary').textContent=prev;$('dataStatus').textContent='업데이트 실패 · '+e.message+' · 이전 데이터 유지';$('dataStatus').classList.add('error')}
+ catch(e){$('summary').innerHTML=prev;$('dataStatus').textContent='업데이트 실패 · '+e.message+' · 이전 데이터 유지';$('dataStatus').classList.add('error')}
  finally{refreshing=false;$('wxSpin').classList.remove('spin')}}
 $('summaryBox').onclick=()=>refreshNow('weather');$('wxRefresh').onclick=()=>refreshNow('weather');
 // ── Calendar connect modal ─────────────────────────────────
