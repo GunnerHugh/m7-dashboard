@@ -297,7 +297,20 @@ function toggleNight(){const now=Date.now();nightChoice={active:!nightMode,until
 $('clockToggle').onclick=toggleNight;$('nightClock').onclick=toggleNight;
 function runClock(){if(clockTimer!==null)clearTimeout(clockTimer);tick();const interval=nightMode?60000:1000;clockTimer=setTimeout(runClock,interval-Date.now()%interval+25)}
 if(!['auto','light','dark'].includes(theme))theme='auto';
-function applyTheme(){const h=kstDate().getUTCHours(),next=theme==='auto'?(h>=7&&h<19?'light':'dark'):theme;if(document.documentElement.dataset.theme!==next)document.documentElement.dataset.theme=next;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===theme)))}
+// AUTO: follow the system light/dark setting; if the browser can't report one, use Seoul sunrise/sunset.
+const SYS_DARK=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null,SYS_LIGHT=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
+function systemTheme(){return SYS_DARK&&SYS_DARK.matches?'dark':SYS_LIGHT&&SYS_LIGHT.matches?'light':null}
+// Sunrise equation (NOAA-style, ±1–2 min) for Seoul City Hall 37.5665°N 126.978°E; returns epoch ms.
+function seoulSun(key){const rad=Math.PI/180,lat=37.5665,lon=126.978,[y,m,d]=key.split('-').map(Number);
+ const n=Math.round(Date.UTC(y,m-1,d,12)/86400000+2440587.5-2451545+0.0008),J=n-lon/360,M=(357.5291+0.98560028*J)%360;
+ const C=1.9148*Math.sin(M*rad)+0.02*Math.sin(2*M*rad)+0.0003*Math.sin(3*M*rad),L=(M+C+180+102.9372)%360;
+ const transit=2451545+J+0.0053*Math.sin(M*rad)-0.0069*Math.sin(2*L*rad),dec=Math.asin(Math.sin(L*rad)*Math.sin(23.4397*rad));
+ const w=Math.acos((Math.sin(-0.833*rad)-Math.sin(lat*rad)*Math.sin(dec))/(Math.cos(lat*rad)*Math.cos(dec)))/rad,ms=j=>(j-2440587.5)*86400000;
+ return {rise:ms(transit-w/360),set:ms(transit+w/360)}}
+function applyTheme(){let next=theme,why='';if(theme==='auto'){const sys=systemTheme();if(sys){next=sys;why='시스템 설정을 따름'}else{const t=seoulSun(dayKey()),now=Date.now();next=now>=t.rise&&now<t.set?'light':'dark';why=`서울 일출 ${hm(t.rise)} · 일몰 ${hm(t.set)} 기준`}}
+ if(document.documentElement.dataset.theme!==next)document.documentElement.dataset.theme=next;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===theme)));
+ const auto=document.querySelector('[data-mode="auto"]');if(auto)auto.title=theme==='auto'?'AUTO · '+why:'AUTO: 시스템 설정, 없으면 서울 일출·일몰'}
+for(const q of [SYS_DARK,SYS_LIGHT])if(q){if(q.addEventListener)q.addEventListener('change',()=>applyTheme());else if(q.addListener)q.addListener(()=>applyTheme())}
 $('themeButtons').addEventListener('click',e=>{const mode=e.target.dataset.mode;if(mode){theme=mode;store.set('m7-theme',theme);applyTheme()}});
 function tick(){if(document.hidden)return;setNightMode(nightPreference());const n=kstDate(),text=pad(n.getUTCHours())+':'+pad(n.getUTCMinutes());if(nightMode){if($('nightClock').textContent!==text)$('nightClock').textContent=text;return}
  if($('clock').textContent!==text)$('clock').textContent=text;$('seconds').textContent=pad(n.getUTCSeconds());
