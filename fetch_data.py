@@ -27,6 +27,13 @@ def config():
     return read_json(BASE / ("config.json" if (BASE / "config.json").exists() else "config.example.json"))
 
 
+def save_config(cfg):
+    """Write config.json atomically and keep it owner-only (it holds the token and private ICS URLs)."""
+    path = BASE / "config.json"
+    atomic_json(path, cfg)
+    os.chmod(path, 0o600)
+
+
 def atomic_json(path, value):
     temp = path.with_suffix(path.suffix + ".tmp")
     with open(temp, "w", encoding="utf-8") as stream:
@@ -50,9 +57,23 @@ def download(url, timeout=12):
     return raw.decode("utf-8-sig")
 
 
-def fetch_weather(cfg, now):
-    query = urlencode({"latitude": cfg.get("latitude", 37.4954),
-                       "longitude": cfg.get("longitude", 126.8874),
+DEFAULT_LOCATIONS = [{"name": "구로구 개봉동", "latitude": 37.4936, "longitude": 126.8556},
+                     {"name": "수원 광교", "latitude": 37.2885, "longitude": 127.0512}]
+
+
+def weather_locations(cfg):
+    rows = cfg.get("weather_locations")
+    if isinstance(rows, list) and rows:
+        return rows
+    if "latitude" in cfg and "longitude" in cfg:
+        return [{"name": cfg.get("location_name", "서울"), "latitude": cfg["latitude"], "longitude": cfg["longitude"]}]
+    return DEFAULT_LOCATIONS
+
+
+def fetch_weather(cfg, now, location=None):
+    location = location or weather_locations(cfg)[0]
+    query = urlencode({"latitude": location["latitude"],
+                       "longitude": location["longitude"],
                        "timezone": "Asia/Seoul", "past_days": 1, "forecast_days": 2,
                        "current": "temperature_2m,apparent_temperature,weather_code",
                        "hourly": "temperature_2m,precipitation_probability,weather_code"})
@@ -83,7 +104,25 @@ def fetch_weather(cfg, now):
             "code": current["weather_code"], "observed_at": current["time"],
             "delta": round(lookup[key] - lookup[prev_key], 1), "rain": probability,
             "umbrella": probability >= 40, "today": today_rows, "yesterday": yesterday_rows,
-            "forecast": [r for r in today_rows if int(r["time"][11:13]) in (9, 12, 15, 18, 21)]}
+            "forecast": [r for r in today_rows if int(r["time"][11:13]) in (9, 12, 15, 18, 21)],
+            "upcoming": [r for r in rows if r["time"] >= key][:24],
+            "name": location.get("name", ""), "fetched_at": now.isoformat()}
+
+
+def fetch_all_weather(cfg, now, previous=None):
+    """Each location is isolated: a failed one keeps its previous value."""
+    old = {w.get("name"): w for w in (previous or []) if isinstance(w, dict)}
+    result, failed = [], []
+    for location in weather_locations(cfg):
+        try:
+            result.append(fetch_weather(cfg, now, location))
+        except Exception:
+            failed.append(location.get("name", "?"))
+            if location.get("name") in old:
+                result.append(dict(old[location.get("name")], stale=True))
+    if not result:
+        raise ValueError("날씨 수집 실패")
+    return result, failed
 
 
 def tz_for(name):
@@ -338,58 +377,83 @@ def previous_snapshot():
         return {}
 
 
-def collect(cfg, now=None):
+def collect(cfg, now=None, only=None):
     """Section-level last-good fallback. data.json is only replaced when weather is available
-    (fresh or cached); any failed section keeps its previous value instead of blanking."""
+    (fresh or cached); any failed section keeps its previous value instead of blanking.
+    only={"weather"} refreshes weather alone and carries every other section over."""
     now = now or datetime.now(KST)
     previous = previous_snapshot()
     failed = []
     sections = {}
-    steps = (("weather", lambda: fetch_weather(cfg, now)),
+
+    def weather_step():
+        rows, bad = fetch_all_weather(cfg, now, previous.get("weather_locations"))
+        if bad:
+            failed.append("weather(" + ", ".join(bad) + ")")
+        return rows
+
+    steps = (("weather_locations", weather_step),
              ("calendar", lambda: fetch_calendars(cfg, "personal_calendars", now, previous.get("calendar"))),
              ("sports", lambda: fetch_calendars(cfg, "sports_calendars", now, previous.get("sports"))),
              ("exhibitions", lambda: fetch_exhibitions(cfg, now)))
     for name, step in steps:
+        if only and name.split("_")[0] not in only:
+            if name in previous:
+                sections[name] = previous[name]
+            continue
         try:
             sections[name] = step()
             if name in ("calendar", "sports") and any(s.get("ok") is False for s in sections[name].get("sources", [])):
                 failed.append(name)
         except Exception:
             # Never log exception text: upstream errors may contain a private ICS URL.
-            failed.append(name)
+            failed.append(name.split("_")[0])
             if name in previous:
                 sections[name] = previous[name]
     status = {"ok": not failed, "attempted_at": now.isoformat()}
     if failed:
         status.update(stage=", ".join(failed), message="일부 수집 실패 · 해당 항목은 이전 캐시 유지")
     try:
-        if "weather" not in sections:
+        if not sections.get("weather_locations"):
             status.update(ok=False, message="날씨 수집 실패 · 기존 data.json 유지")
-            print("수집 실패:", status["stage"], "(기존 data.json 보존)", flush=True)
+            print("수집 실패:", status.get("stage", "weather"), "(기존 data.json 보존)", flush=True)
             return False
         empty = {"events": [], "sources": [], "synced": False}
         data = {"version": 1, "updated_at": now.isoformat(),
+                "weather_updated_at": now.isoformat() if not only or "weather" in only else previous.get("weather_updated_at"),
                 "refresh_seconds": max(60, int(cfg.get("refresh_seconds", 900))),
-                "weather": sections["weather"], "calendar": sections.get("calendar", empty),
-                "sports": sections.get("sports", empty), "exhibitions": sections.get("exhibitions", []),
-                "failed_sections": failed}
+                "weather_refresh_seconds": weather_interval(cfg),
+                "weather": sections["weather_locations"][0], "weather_locations": sections["weather_locations"],
+                "calendar": sections.get("calendar", empty), "sports": sections.get("sports", empty),
+                "exhibitions": sections.get("exhibitions", []), "failed_sections": failed}
         atomic_json(BASE / "data.json", data)
-        print("수집 완료" if not failed else "부분 수집 (이전 캐시 유지: " + status["stage"] + ")", now.isoformat(), flush=True)
+        print("수집 완료" if not failed else "부분 수집 (이전 캐시 유지: " + status["stage"] + ")",
+              "[날씨만]" if only else "", now.isoformat(), flush=True)
         return not failed
     finally:
         atomic_json(BASE / "fetch_status.json", status)
 
 
+def weather_interval(cfg):
+    return max(60, int(cfg.get("weather_refresh_seconds", 300)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--loop", action="store_true")
+    parser.add_argument("--weather-only", action="store_true")
     args = parser.parse_args()
+    last_full = 0.0
     while True:
-        delay = 900
+        delay = 300
         try:
             cfg = config()
-            delay = max(60, int(cfg.get("refresh_seconds", 900)))
-            ok = collect(cfg)
+            full_every = max(60, int(cfg.get("refresh_seconds", 900)))
+            delay = min(weather_interval(cfg), full_every)
+            full = not args.weather_only and time.monotonic() - last_full >= full_every - 1
+            ok = collect(cfg, only=None if full else {"weather"})
+            if full:
+                last_full = time.monotonic()
         except Exception as exc:
             print("설정/저장 오류:", type(exc).__name__, flush=True)
             ok = False

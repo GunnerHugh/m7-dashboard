@@ -10,7 +10,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
-from fetch_data import BASE, config
+import fetch_data
+from fetch_data import BASE, config, save_config
 
 API = "https://api.smartthings.com/v1"
 
@@ -110,6 +111,74 @@ class Gateway:
 
 gateway = Gateway()
 
+KINDS = {"personal": "personal_calendars", "sports": "sports_calendars"}
+refresh_lock = threading.Lock()
+config_lock = threading.Lock()
+last_refresh = {"at": 0.0, "result": None}
+
+
+def refresh_now(only=None, force=False):
+    """Run the collector in-process. Calls within 15 s share the last result (button mashing)."""
+    with refresh_lock:
+        if not force and time.monotonic() - last_refresh["at"] < 15 and last_refresh["result"]:
+            return dict(last_refresh["result"], reused=True)
+        ok = fetch_data.collect(config(), only=only)
+        last_refresh.update(at=time.monotonic(), result={"ok": ok})
+        return {"ok": ok}
+
+
+def calendar_list(cfg):
+    rows = []
+    for kind, key in KINDS.items():
+        for index, source in enumerate(cfg.get(key, [])):
+            url = source.get("url", "").strip()
+            host = urlsplit(url.replace("webcal://", "https://", 1)).hostname if url else ""
+            rows.append({"kind": kind, "index": index, "name": source.get("name", ""),
+                         "color": source.get("color", "#a797ee"), "host": host or "", "configured": bool(url)})
+    return rows
+
+
+def calendar_change(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("JSON 객체가 필요합니다")
+    kind, action = payload.get("kind"), payload.get("action")
+    if kind not in KINDS or action not in ("add", "remove"):
+        raise ValueError("kind/action 오류")
+    with config_lock:
+        cfg = config()
+        key = KINDS[kind]
+        rows = list(cfg.get(key, []))
+        if action == "remove":
+            index = payload.get("index")
+            if type(index) is not int or not 0 <= index < len(rows):
+                raise ValueError("잘못된 index")
+            rows.pop(index)
+            name = None
+        else:
+            url = str(payload.get("url", "")).strip()
+            name = str(payload.get("name", "")).strip()[:40] or ("SPORTS" if kind == "sports" else "Personal")
+            color = payload.get("color") if isinstance(payload.get("color"), str) else "#a797ee"
+            if not __import__("re").fullmatch(r"#[0-9a-fA-F]{6}", color):
+                color = "#a797ee"
+            if not __import__("re").match(r"^(webcal|https)://", url, flags=2) or len(url) > 2048:
+                raise ValueError("webcal:// 또는 https:// 주소가 필요합니다")
+            # Validate before saving: must download and parse as a calendar.
+            try:
+                fetch_data.properties(fetch_data.download(url, cfg.get("request_timeout", 12)))
+            except Exception:
+                raise LookupError("주소에서 캘린더(.ics)를 읽지 못했습니다. 공개 캘린더 링크인지 확인하세요") from None
+            # Replace an unconfigured placeholder with the same name, else append.
+            slot = next((i for i, r in enumerate(rows) if r.get("name") == name and not r.get("url")), None)
+            entry = {"name": name, "url": url, "color": color}
+            if slot is None:
+                rows.append(entry)
+            else:
+                rows[slot] = entry
+        cfg[key] = rows
+        save_config(cfg)
+    result = refresh_now(force=True)
+    return {"ok": True, "collected": result.get("ok"), "calendars": calendar_list(config()), "added": name}
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "M7Local/1.0"
@@ -154,6 +223,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/health":
             self.json_response(200, {"service": "m7-dashboard", "ok": True})
             return
+        if path == "/api/calendars":
+            try:
+                self.json_response(200, {"calendars": calendar_list(config())})
+            except Exception:
+                self.json_response(503, {"error": "설정 파일을 읽을 수 없습니다"})
+            return
         if path == "/api/home/devices":
             try:
                 self.json_response(200, gateway.devices(config()))
@@ -174,28 +249,42 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.json_response(503, {"error": "파일 읽기 오류"})
 
+    def read_json_body(self, limit=8192):
+        if self.headers.get("X-M7-Request") != "1" or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            raise PermissionError
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= limit or self.headers.get("Transfer-Encoding"):
+            raise ValueError("요청 크기 오류")
+        self.connection.settimeout(10)
+        return json.loads(self.rfile.read(length))
+
     def do_POST(self):
         if not self.allowed():
             return
-        if urlsplit(self.path).path != "/api/home/command":
+        path = urlsplit(self.path).path
+        if path not in ("/api/home/command", "/api/refresh", "/api/calendars"):
             self.json_response(404, {"error": "API 없음"})
             return
-        if self.headers.get("X-M7-Request") != "1" or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
-            self.json_response(403, {"error": "JSON 및 요청 헤더 필요"})
-            return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 4096 or self.headers.get("Transfer-Encoding"):
-                raise ValueError("요청 크기 오류")
-            self.connection.settimeout(10)
-            payload = json.loads(self.rfile.read(length))
-            self.json_response(200, gateway.command(config(), payload))
-        except (ValueError, UnicodeError):
-            self.json_response(400, {"error": "명령 형식·기기·허용 범위를 확인하세요"})
+            payload = self.read_json_body()
+            if path == "/api/refresh":
+                only = {"weather"} if isinstance(payload, dict) and payload.get("scope") == "weather" else None
+                self.json_response(200, refresh_now(only))
+            elif path == "/api/calendars":
+                self.json_response(200, calendar_change(payload))
+            else:
+                self.json_response(200, gateway.command(config(), payload))
+        except PermissionError:
+            self.json_response(403, {"error": "JSON 및 요청 헤더 필요"})
+        except LookupError as exc:
+            self.json_response(422, {"error": str(exc)})
+        except (ValueError, UnicodeError) as exc:
+            msg = str(exc) if path == "/api/calendars" and str(exc) else "명령 형식·기기·허용 범위를 확인하세요"
+            self.json_response(400, {"error": msg})
         except RuntimeError as exc:
             self.json_response(502, {"error": str(exc)})
         except Exception:
-            self.json_response(503, {"error": "기기 설정 또는 연결 오류"})
+            self.json_response(503, {"error": "설정 또는 연결 오류"})
 
 
 def make_server(cfg):

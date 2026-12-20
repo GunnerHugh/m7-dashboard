@@ -255,5 +255,55 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(json.load(response)["devices"][0]["status"]["switch"], "on")
 
 
+class CalendarApiTests(unittest.TestCase):
+    """Connect/disconnect writes config.json, never echoes URLs back, and requires the JSON header."""
+
+    def test_add_list_remove_without_url_leak(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            (base / "config.json").write_text(json.dumps({"personal_calendars": [{"name": "Personal", "url": ""}],
+                                                          "smartthings_token": "SECRET"}), encoding="utf-8")
+            feed = ics("UID:x\nDTSTART:20261221T010000Z")
+            with patch.object(f, "BASE", base), patch.object(s, "BASE", base), \
+                    patch.object(f, "download", return_value=feed), \
+                    patch.object(s, "refresh_now", return_value={"ok": True}):
+                result = s.calendar_change({"action": "add", "kind": "personal", "name": "Personal",
+                                            "url": "webcal://p1-caldav.icloud.com/published/2/PRIVATE", "color": "#123456"})
+                saved = f.read_json(base / "config.json")
+                self.assertEqual(len(saved["personal_calendars"]), 1)          # placeholder replaced
+                self.assertTrue(saved["personal_calendars"][0]["url"].endswith("PRIVATE"))
+                self.assertEqual(saved["smartthings_token"], "SECRET")          # other settings kept
+                self.assertEqual(oct((base / "config.json").stat().st_mode & 0o777), "0o600")
+                self.assertNotIn("PRIVATE", json.dumps(result))
+                self.assertEqual(result["calendars"][0]["host"], "p1-caldav.icloud.com")
+                s.calendar_change({"action": "remove", "kind": "personal", "index": 0})
+                self.assertEqual(f.read_json(base / "config.json")["personal_calendars"], [])
+
+    def test_bad_url_and_unreadable_feed_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            (base / "config.json").write_text("{}", encoding="utf-8")
+            with patch.object(f, "BASE", base), patch.object(s, "BASE", base):
+                with self.assertRaises(ValueError):
+                    s.calendar_change({"action": "add", "kind": "personal", "url": "file:///etc/passwd"})
+                with patch.object(f, "download", return_value="<html>login</html>"), self.assertRaises(LookupError):
+                    s.calendar_change({"action": "add", "kind": "sports", "url": "https://example.test/x.ics"})
+            self.assertEqual(f.read_json(base / "config.json"), {})
+
+
+class WeatherOnlyTests(unittest.TestCase):
+    def test_weather_only_keeps_other_sections(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(f, "BASE", Path(folder)):
+            old_cal = {"events": [{"title": "keep"}], "sources": [], "synced": True}
+            (Path(folder) / "data.json").write_text(json.dumps({"version": 1, "calendar": old_cal}), encoding="utf-8")
+            with patch.object(f, "fetch_weather", return_value={"t": 1}), \
+                    patch.object(f, "fetch_calendars", side_effect=AssertionError("must not run")):
+                self.assertTrue(f.collect({"weather_locations": [{"name": "A", "latitude": 1, "longitude": 2},
+                                                                 {"name": "B", "latitude": 3, "longitude": 4}]}, NOW, only={"weather"}))
+            data = f.read_json(Path(folder) / "data.json")
+            self.assertEqual(data["calendar"], old_cal)
+            self.assertEqual(len(data["weather_locations"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
