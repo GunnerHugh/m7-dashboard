@@ -98,6 +98,7 @@ ICS 지원 범위: UTF-8, 줄 접기, 텍스트 escape, UTC(`Z`)/IANA `TZID`/flo
 | `sehwa` | 세화미술관 | 현재·예정 전시 페이지 |
 | `kukje` | 국제갤러리 | 전시 페이지 |
 | `pompidou` | 퐁피두센터 한화 | 현재 전시 페이지 |
+| `apma` | 아모레퍼시픽미술관 | 전시 소개 글(전시별 1건에서 기간 확인) |
 | (자동) | 서울 열린데이터광장 전시/미술 | `seoul_api_key` (기본 `sample`은 5건) |
 | (자동) | `exhibitions_manual.json` | 목록을 공개하지 않는 곳(더현대 ALT.1, 마이아트뮤지엄 등)을 직접 입력 |
 

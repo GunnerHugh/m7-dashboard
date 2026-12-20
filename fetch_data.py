@@ -454,7 +454,8 @@ def cache_thumbnail(url, timeout=12):
 # sites are read at most every exhibition_refresh_seconds (default 6 h) to stay polite.
 BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 M7Dashboard/1.2"
 EXHIBITION_HOSTS = ("culture.seoul.go.kr", "www.mmca.go.kr", "www.museum.go.kr", "www.leeumhoam.org",
-                    "sehwamuseum.org", "www.kukjegallery.com", "www.centrepompidou-hanwha.kr")
+                    "sehwamuseum.org", "www.kukjegallery.com", "www.centrepompidou-hanwha.kr",
+                    "image-apma.amorepacific.com")
 MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"), 1)}
 
@@ -607,6 +608,25 @@ def venue_pompidou(timeout):
     return rows
 
 
+def venue_apma(timeout):
+    """APMA lists articles tagged '[Exhibition] topic'; one article per exhibition gives its dates."""
+    base = "https://apma.amorepacific.com"
+    page = fetch_text(base + "/contents/exhibition/index.do", timeout)
+    groups = {}
+    for item in re.findall(r'<li class="photoLst">\s*<a href="(/contents/exhibition/\d+/view\.do)">(.*?)</a>', page, re.S):
+        name = re.match(r"\[([^\]]+)\]", plain(re.search(r"<strong>(.*?)</strong>", item[1], re.S).group(1)) if "<strong>" in item[1] else "")
+        img = re.search(r'data-src="(https://image-apma\.amorepacific\.com/[^"]+)"', item[1])
+        if name and name.group(1).strip().lower() not in groups:
+            groups[name.group(1).strip().lower()] = (name.group(1).strip(), base + item[0], img.group(1) if img else "")
+    rows = []
+    for title, link, img in list(groups.values())[:5]:
+        p = parse_period(re.sub(r"\([^)]*\)", " ", plain(fetch_text(link, timeout))))
+        if p:
+            rows.append({"title": title, "museum": "아모레퍼시픽미술관", "start": p[0].isoformat(), "end": p[1].isoformat(),
+                         "img": img, "link": link})
+    return rows
+
+
 def venue_seoul(cfg):
     """Seoul Open Data Plaza (culturalEventInfo, 전시/미술). The 'sample' key returns at most 5 rows."""
     def read(timeout):
@@ -636,7 +656,7 @@ VENUES = (("mmca", "국립현대미술관", venue_mmca), ("nmk", "국립중앙�
           ("leeum", "리움미술관", venue_leeumhoam("leeum", "LM", "리움미술관")),
           ("hoam", "호암미술관", venue_leeumhoam("hoam", "HM", "호암미술관")),
           ("sehwa", "세화미술관", venue_sehwa), ("kukje", "국제갤러리", venue_kukje),
-          ("pompidou", "퐁피두센터 한화", venue_pompidou))
+          ("pompidou", "퐁피두센터 한화", venue_pompidou), ("apma", "아모레퍼시픽미술관", venue_apma))
 
 
 def fetch_exhibitions(cfg, now, previous=None, force=False):
