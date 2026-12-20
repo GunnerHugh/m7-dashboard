@@ -60,5 +60,8 @@
     "allowed_hosts": []
   },
   "exhibition_source": "seoul",
+  "exhibition_venues": ["mmca", "nmk", "leeum", "hoam", "sehwa", "kukje"],
+  "exhibition_refresh_seconds": 21600,
+  "exhibition_limit": 40,
   "seoul_api_key": "sample"
 }

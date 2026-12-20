@@ -86,17 +86,24 @@ python3 -m unittest discover -s tests -v
 
 ICS 지원 범위: UTF-8, 줄 접기, 텍스트 escape, UTC(`Z`)/IANA `TZID`/floating time(기본 KST), 종일 날짜, 배타적 DTEND, 양의 주/일/시/분/초 DURATION, 다일 일정, UID/SEQUENCE 중복 갱신, 취소, 개별 RECURRENCE-ID 변경, RDATE/EXDATE. 반복은 DAILY/WEEKLY/MONTHLY/YEARLY + INTERVAL/COUNT/UNTIL/BYMONTH/BYMONTHDAY/WKST, DAILY/WEEKLY의 일반 BYDAY를 지원합니다. 서수 BYDAY(예: -1SU), 월/년 BYDAY, BYSETPOS, EXRULE, PERIOD RDATE, THISANDFUTURE, 여러 RRULE, 사용자 정의 VTIMEZONE만 존재하는 비-IANA TZID는 지원하지 않습니다. 수집기는 이런 **해당 일정(VEVENT)만 건너뛰고** 같은 피드의 나머지 일정은 정상 표시합니다(건너뛴 개수는 `data.json`의 `sources[].skipped`). 완전한 RFC 5545 엔진은 아닙니다. 공급자가 구체적 개별 경기 VEVENT를 내보내는 피드가 가장 적합합니다.
 
-## 전시와 로고
+## 전시 정보
 
-`exhibitions.json`의 4건은 **실재 전시가 아닌 가상 샘플**입니다. 전시명·장소·종료일을 교체하세요. 종료일은 `YYYY-MM-DD`, `sample`은 실제 자료로 교체했을 때 false, `image`는 빈 문자열 또는 `logos/art-example.png`입니다. 이미지는 선택 사항이며 실패 시 기하학 그라데이션이 남습니다. 종료한 전시는 D-day 대신 종료로 표시합니다. 향후 공공 API는 `fetch_data.py`의 `fetch_exhibitions()`만 교체할 수 있습니다.
+미술관·갤러리 사이트에서 **현재 전시**를 직접 읽어 옵니다(API 키 불필요). 6시간마다 한 번만 읽고, 어떤 사이트가 응답하지 않으면 그 곳의 마지막 정상 목록을 유지합니다.
 
-팀 로고는 `logos/`의 소문자 영문·숫자·하이픈·밑줄 파일명 PNG/SVG를 권장합니다. `index.html`의 `TEAM_LOGOS`에서 **ICS 제목에 나오는 정확한 팀명**을 매핑합니다.
+| id | 곳 | 방식 |
+|---|---|---|
+| `mmca` | 국립현대미술관 (서울·과천·덕수궁·청주) | 전시 목록 JSON |
+| `nmk` | 국립중앙박물관 | 현재 전시 페이지 |
+| `leeum` / `hoam` | 리움미술관 / 호암미술관 | 전시 목록 JSON |
+| `sehwa` | 세화미술관 | 현재·예정 전시 페이지 |
+| `kukje` | 국제갤러리 | 전시 페이지 |
+| (자동) | 서울 열린데이터광장 전시/미술 | `seoul_api_key` (기본 `sample`은 5건) |
+| (자동) | `exhibitions_manual.json` | 목록을 공개하지 않는 곳(더현대 ALT.1, 마이아트뮤지엄 등)을 직접 입력 |
 
-```javascript
-'Tottenham Hotspur': {file:'tottenham.svg', color:'#8b9fce', initials:'TOT'}
-```
-
-`Team A vs Team B`, `v`, `@`, 공백으로 둘러싼 `-`/`–`를 기준으로 두 팀을 분리합니다. 다른 공급자 표기는 `renderSports()`의 분리 규칙을 맞춰 주세요. 매핑 또는 파일이 없으면 컬러 이니셜 원형 배지를 표시합니다. 로고 저작권/사용 권한은 제공자가 확인해야 하며 기본 배포물에는 타사 로고를 포함하지 않습니다.
+- 끝난 전시, 1주일 넘게 남은 예정 전시, 하루짜리 행사, 18개월이 넘는 상설 전시는 뺍니다. **마감이 가까운 순**으로 4개씩 보여 주고 12초마다 다음 장으로 넘어갑니다(‹ › 로 직접 넘김). 항목을 누르면 해당 미술관 페이지가 열립니다.
+- `exhibition_venues`로 읽을 곳을 고르고, `exhibition_refresh_seconds`로 주기를 바꿉니다.
+- `exhibitions_manual.json` 형식: `[{"title": "전시명", "museum": "장소", "start": "2026-11-21", "end": "2027-03-01", "link": "https://..."}]`. 날짜가 지나면 자동으로 빠집니다.
+- 사이트 구조가 바뀌면 해당 곳만 0건이 되고 나머지는 그대로 나옵니다.
 
 ## 바인딩 / 로컬 보호
 

@@ -289,10 +289,31 @@ class ExhibitionTests(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *a): return False
             def read(self, n=-1): return body
-        with patch.object(f, "urlopen", return_value=Fake()):
-            result = f.fetch_exhibitions({}, NOW)
+        with patch.object(f, "urlopen", return_value=Fake()), patch.object(f, "venue_manual", return_value=[]):
+            result = f.fetch_exhibitions({"exhibition_venues": []}, NOW, force=True)["rows"]
         self.assertEqual([(r["title"], r["museum"], r["end"]) for r in result], [("새 전시", "서울시립미술관", "2027-03-01")])
         self.assertFalse(result[0]["sample"])
+
+    def test_period_formats(self):
+        P = lambda t: tuple(d.isoformat() for d in f.parse_period(t))
+        self.assertEqual(P("2026-12-18~2027-03-31"), ("2026-12-18", "2027-03-31"))
+        self.assertEqual(P("2026. 8. 13. &#8211; 12. 27."), ("2026-08-13", "2026-12-27"))
+        self.assertEqual(P("2026. 11. 22. – 1. 9."), ("2026-11-22", "2027-01-09"))
+        self.assertEqual(P("2026년 11월 24일(화) ~ 2027년 1월 9일(토)"), ("2026-11-24", "2027-01-09"))
+        self.assertEqual(P("November 19, 2026 – January 31, 2027"), ("2026-11-19", "2027-01-31"))
+        self.assertIsNone(f.parse_period("상설 전시"))
+
+    def test_failed_venue_keeps_its_last_rows_and_permanent_shows_are_dropped(self):
+        old = {"fetched_at": "2026-12-01T00:00:00+09:00", "rows": [
+            {"venue": "kukje", "title": "지난번 전시", "museum": "국제갤러리 서울", "start": "2026-12-01", "end": "2027-01-31"}]}
+        def broken(timeout): raise OSError("down")
+        live = lambda timeout: [{"title": "새 전시", "start": "2026-12-01", "end": "2027-02-01"},
+                                {"title": "상설", "start": "2020-01-01", "end": "9999-12-31"}]
+        with patch.object(f, "VENUES", (("kukje", "국제갤러리", broken), ("mmca", "국립현대미술관", live))), \
+             patch.object(f, "venue_manual", return_value=[]):
+            feed = f.fetch_exhibitions({"exhibition_source": "none"}, NOW, old, force=True)
+        self.assertEqual([(r["title"], r["venue"]) for r in feed["rows"]], [("지난번 전시", "kukje"), ("새 전시", "mmca")])
+        self.assertEqual([(s["id"], s["ok"]) for s in feed["sources"]], [("kukje", False), ("mmca", True)])
 
 
 class SealTests(unittest.TestCase):

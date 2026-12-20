@@ -4,6 +4,7 @@ import argparse
 import base64
 import hashlib
 import hmac
+import shutil
 import subprocess
 import unicodedata
 import calendar
@@ -425,14 +426,14 @@ def local_exhibitions():
 
 def cache_thumbnail(url, timeout=12):
     """Store a small local copy (CSP allows only same-origin images). sips is a macOS built-in."""
-    if not url or not re.match(r"^https?://", url):
-        return ""
+    if not url or not re.match(r"^https?://", url) or not shutil.which("sips"):
+        return ""      # the public site (Linux build) shows the remote poster instead
     name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".jpg"
     folder = BASE / THUMBS
     folder.mkdir(exist_ok=True)
     target = folder / name
     if not target.exists():
-        request = Request(url, headers={"User-Agent": "M7Dashboard/1.1"})
+        request = Request(url, headers={"User-Agent": BROWSER_UA})
         with urlopen(request, timeout=timeout) as response:
             raw = response.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES or not raw[:3] in (b"\xff\xd8\xff", b"\x89PN", b"GIF", b"RIF"):
@@ -448,55 +449,244 @@ def cache_thumbnail(url, timeout=12):
     return THUMBS + "/" + name
 
 
-def fetch_exhibitions(cfg, now):
-    """Current art exhibitions from Seoul Open Data Plaza (culturalEventInfo, 전시/미술).
-    The public 'sample' key returns at most 5 rows; a free personal key returns up to 1000."""
-    if cfg.get("exhibition_source", "seoul") != "seoul":
-        return local_exhibitions()
-    key = str(cfg.get("seoul_api_key") or "sample").strip()
-    url = EXHIBITION_API.format(key=quote(key, safe=""), count=5 if key == "sample" else 300,
-                                code=quote("전시/미술", safe=""))
-    with urlopen(Request(url, headers={"User-Agent": "M7Dashboard/1.1"}), timeout=cfg.get("request_timeout", 12)) as r:
-        body = json.loads(r.read(MAX_BYTES).decode("utf-8"))
-    rows = body.get("culturalEventInfo", {}).get("row", [])
-    today = now.date()
-    picked, seen = [], set()
-    for row in rows:
+# ── Exhibitions: museum & gallery sites (no API key) + Seoul Open Data + manual list ─────────
+# Each venue has its own small reader. A venue whose site fails keeps its last good rows, and
+# sites are read at most every exhibition_refresh_seconds (default 6 h) to stay polite.
+BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 M7Dashboard/1.2"
+EXHIBITION_HOSTS = ("culture.seoul.go.kr", "www.mmca.go.kr", "www.museum.go.kr", "www.leeumhoam.org",
+                    "sehwamuseum.org", "www.kukjegallery.com")
+MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august",
+                                       "september", "october", "november", "december"), 1)}
+
+
+def fetch_text(url, timeout=12, data=None, accept="*/*"):
+    headers = {"User-Agent": BROWSER_UA, "Accept": accept, "Accept-Language": "ko-KR,ko;q=0.9"}
+    if data is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
+        headers["X-Requested-With"] = "XMLHttpRequest"
+        data = urlencode(data).encode()
+    with urlopen(Request(url, data=data, headers=headers), timeout=timeout) as r:
+        return r.read(MAX_BYTES).decode("utf-8", "replace")
+
+
+def plain(fragment):
+    import html as _html
+    return re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", fragment or ""))).strip()
+
+
+def parse_period(text):
+    """'2026-12-18~2027-03-31', '2026. 8. 13. – 12. 27.', '2026년 11월 24일 ~ 2027년 1월 9일',
+    'November 19, 2026 – January 31, 2027' → (start, end) dates, or None."""
+    t = plain(text).lower()
+    found = []
+    for m in re.finditer(r"(20\d\d)\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})|(?<![\d.])(\d{1,2})\s*[.\-/월]\s*(\d{1,2})(?![\d])"
+                         r"|([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(20\d\d)", t):
+        if m.group(1):
+            found.append((int(m.group(1)), int(m.group(2)), int(m.group(3))))
+        elif m.group(6) and m.group(6)[:3] in {k[:3] for k in MONTHS}:
+            month = next(v for k, v in MONTHS.items() if k.startswith(m.group(6)[:3]))
+            found.append((int(m.group(8)), month, int(m.group(7))))
+        elif m.group(4) and found:
+            found.append((None, int(m.group(4)), int(m.group(5))))
+        if len(found) == 2:
+            break
+    if len(found) < 2 or found[0][0] is None:
+        return None
+    try:
+        start = datetime(found[0][0], found[0][1], found[0][2]).date()
+        y = found[1][0] or start.year
+        end = datetime(y, found[1][1], found[1][2]).date()
+        if found[1][0] is None and end < start:
+            end = end.replace(year=end.year + 1)
+    except ValueError:
+        return None
+    return (start, end) if end >= start else None
+
+
+def venue_mmca(timeout):
+    rows = []
+    for page in (1, 2, 3):
+        body = json.loads(fetch_text("https://www.mmca.go.kr/exhibitions/AjaxExhibitionList.do", timeout,
+                                     {"exhFlag": 1, "searchExhPlaCd": "", "searchExhCd": "", "sort": 1, "pageIndex": page}))
+        for x in body.get("exhibitionsList") or []:
+            rows.append({"title": x.get("exhTitle"), "museum": "국립현대미술관 " + str(x.get("exhPlaNm") or "").strip(),
+                         "start": x.get("exhStDt"), "end": x.get("exhEdDt"),
+                         "img": "https://www.mmca.go.kr" + x["exhThumbImg"] if str(x.get("exhThumbImg") or "").startswith("/") else "",
+                         "link": "https://www.mmca.go.kr/exhibitions/exhibitionsDetail.do?exhId=" + quote(str(x.get("exhId") or ""))})
+        info = body.get("paginationInfo") or {}
+        if page >= int(info.get("totalPageCount") or 1):
+            break
+    return rows
+
+
+def venue_nmk(timeout):
+    base = "https://www.museum.go.kr"
+    page = fetch_text(base + "/MUSEUM/contents/M0202010000.do", timeout)
+    rows = []
+    for li in re.findall(r"<li>\s*<div class=\"img-box\">(.*?)</li>\s*(?=<li>|</ul>)", page, re.S):
+        title = re.search(r"<strong>([^<]+)</strong>", li)
+        period = re.search(r"기간</strong>\s*<p>([^<]+)</p>", li)
+        img = re.search(r'<img src="(/afile/previewThumbnail/[^"]+)"', li)
+        link = re.search(r'href="(\?[^"]*exhiSpThemId=\d+[^"]*)"', li)
+        if title and period:
+            p = parse_period(period.group(1))
+            if p:
+                rows.append({"title": plain(title.group(1)), "museum": "국립중앙박물관", "start": p[0].isoformat(), "end": p[1].isoformat(),
+                             "img": base + img.group(1).replace("&amp;", "&") if img else "",
+                             "link": base + "/MUSEUM/contents/M0202010000.do" + link.group(1).replace("&amp;", "&") if link else ""})
+    return rows
+
+
+def venue_leeumhoam(site, found, museum):
+    def read(timeout):
+        body = json.loads(fetch_text(f"https://www.leeumhoam.org/{site}/exhibition/list?" +
+                                     urlencode({"state": 1, "found": found, "limit": 16, "page": 1}), timeout, accept="application/json"))
+        return [{"title": x.get("title"), "museum": museum, "start": x.get("startDate"), "end": x.get("endDate"),
+                 "img": "https://www.leeumhoam.org/upload/exhibition/" + quote(str(x["image"])) if x.get("image") else "",
+                 "link": f"https://www.leeumhoam.org/{site}/exhibition/{x.get('exhibitionSeq')}"} for x in body.get("list") or []]
+    return read
+
+
+def venue_sehwa(timeout):
+    page = fetch_text("https://sehwamuseum.org/exhibitions/current-upcoming/", timeout)
+    rows = []
+    for item in re.split(r'<div class="[^"]*exhibition-loop-item', page)[1:]:
+        title = re.search(r"<h2[^>]*>(.*?)</h2>", item, re.S)
+        period = re.search(r"<p class=\"gb-headline[^\"]*\"[^>]*>(.*?)</p>", item, re.S)
+        link = re.search(r'href="(https://sehwamuseum\.org/exhibition/[^"]+)"', item)
+        img = re.search(r'<img[^>]+src="(https://sehwamuseum\.org/wp-content/uploads/[^"]+)"', item)
+        p = parse_period(period.group(1)) if period else None
+        if title and p:
+            rows.append({"title": plain(title.group(1)), "museum": "세화미술관", "start": p[0].isoformat(), "end": p[1].isoformat(),
+                         "img": img.group(1) if img else "", "link": link.group(1) if link else ""})
+    return rows
+
+
+def venue_kukje(timeout):
+    base = "https://www.kukjegallery.com"
+    page = fetch_text(base + "/exhibitions", timeout)
+    rows = []
+    for item in re.split(r'<div class="page-main-list__item">', page)[1:]:
+        link = re.search(r'href="(/exhibitions/view\?seq=\d+)"', item)
+        img = re.search(r'<img class="page-main-list-figure__image" src="([^"]+)"', item)
+        area = plain(" ".join(re.findall(r'page-main-list-area__title">(.*?)</span>', item, re.S)))
+        artists = [plain(a) for a in re.findall(r'page-main-list-artist__name-text">(.*?)</span>', item, re.S)]
+        show = plain("".join(re.findall(r'page-main-list-artist__exhibition-text">(.*?)</span>', item, re.S)))
+        period = re.search(r'page-main-list-time">(.*?)</span>', item, re.S)
+        p = parse_period(period.group(1)) if period else None
+        if not p or not (artists or show):
+            continue
+        who = ", ".join(artists[:2]) + (" 외" if len(artists) > 2 else "")
+        title = f"{who}: {show}" if who and show else (show or who)
+        city = {"seoul": "서울", "busan": "부산"}.get(area.split(" ")[0].lower(), area.split(" ")[0]) if area else ""
+        rows.append({"title": title, "museum": "국제갤러리" + (" " + city if city else ""),
+                     "start": p[0].isoformat(), "end": p[1].isoformat(),
+                     "img": base + img.group(1) if img and img.group(1).startswith("/") else "", "link": base + link.group(1) if link else ""})
+    return rows
+
+
+def venue_seoul(cfg):
+    """Seoul Open Data Plaza (culturalEventInfo, 전시/미술). The 'sample' key returns at most 5 rows."""
+    def read(timeout):
+        key = str(cfg.get("seoul_api_key") or "sample").strip()
+        url = EXHIBITION_API.format(key=quote(key, safe=""), count=5 if key == "sample" else 300, code=quote("전시/미술", safe=""))
+        with urlopen(Request(url, headers={"User-Agent": "M7Dashboard/1.2"}), timeout=timeout) as r:
+            body = json.loads(r.read(MAX_BYTES).decode("utf-8"))
+        rows = []
+        for row in body.get("culturalEventInfo", {}).get("row", []):
+            raw_title = re.sub(r"\s+", " ", str(row.get("TITLE", ""))).strip()
+            bracket = re.match(r"^\[([^\]]+)\]\s*(.*)$", raw_title)
+            rows.append({"title": (bracket.group(2) if bracket else raw_title).strip() or raw_title,
+                         "museum": ((bracket.group(1) if bracket else "") or str(row.get("PLACE", "")).strip())[:40],
+                         "start": str(row.get("STRTDATE", ""))[:10], "end": str(row.get("END_DATE", ""))[:10],
+                         "img": row.get("MAIN_IMG", ""), "link": row.get("ORG_LINK", "") or "", "min_days": 6})
+        return rows
+    return read
+
+
+def venue_manual(timeout):
+    """exhibitions_manual.json: venues with no readable list (e.g. 더현대 ALT.1). Same fields as a row."""
+    rows = read_json(BASE / "exhibitions_manual.json") if (BASE / "exhibitions_manual.json").exists() else []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+VENUES = (("mmca", "국립현대미술관", venue_mmca), ("nmk", "국립중앙박물관", venue_nmk),
+          ("leeum", "리움미술관", venue_leeumhoam("leeum", "LM", "리움미술관")),
+          ("hoam", "호암미술관", venue_leeumhoam("hoam", "HM", "호암미술관")),
+          ("sehwa", "세화미술관", venue_sehwa), ("kukje", "국제갤러리", venue_kukje))
+
+
+def fetch_exhibitions(cfg, now, previous=None, force=False):
+    """Rows running now (or opening within a week) from every venue, closing soonest first.
+    Returns {"rows": [...], "sources": [...], "fetched_at": iso}. previous is the last such dict."""
+    previous = previous if isinstance(previous, dict) else {}
+    timeout = cfg.get("request_timeout", 12)
+    every = max(900, int(cfg.get("exhibition_refresh_seconds", 21600)))
+    last = previous.get("fetched_at")
+    if not force and last and previous.get("rows"):
         try:
-            start = datetime.strptime(str(row.get("STRTDATE", ""))[:10], "%Y-%m-%d").date()
-            end = datetime.strptime(str(row.get("END_DATE", ""))[:10], "%Y-%m-%d").date()
+            if (now - datetime.fromisoformat(last)).total_seconds() < every:
+                return previous
         except ValueError:
-            continue
-        # Running now (or opening within a week), and a real exhibition rather than a one-day program.
-        if end < today or start > today + timedelta(days=7) or (end - start).days < 6:
-            continue
-        raw_title = re.sub(r"\s+", " ", str(row.get("TITLE", ""))).strip()
-        bracket = re.match(r"^\[([^\]]+)\]\s*(.*)$", raw_title)
-        title = (bracket.group(2) if bracket else raw_title).strip() or raw_title
-        museum = (bracket.group(1) if bracket else "") or str(row.get("PLACE", "")).strip()
-        if not title or title in seen:
-            continue
-        seen.add(title)
-        picked.append({"title": title, "museum": museum[:40], "start": start.isoformat(), "end": end.isoformat(),
-                       "img_url": row.get("MAIN_IMG", ""), "gu": row.get("GUNAME", ""), "sample": False})
-    picked.sort(key=lambda x: x["start"], reverse=True)          # most recently opened first
+            pass
+    enabled = cfg.get("exhibition_venues")
+    venues = [v for v in VENUES if not isinstance(enabled, list) or v[0] in enabled]
+    if cfg.get("exhibition_source", "seoul") == "seoul":
+        venues.append(("seoul", "서울 열린데이터광장", venue_seoul(cfg)))
+    venues.append(("manual", "직접 입력", venue_manual))
+    old_rows = previous.get("rows") or []
+    today = now.date()
+    rows, sources = [], []
+    for vid, name, reader in venues:
+        try:
+            got, ok = reader(timeout), True
+        except Exception:
+            got, ok = [r for r in old_rows if r.get("venue") == vid], False   # keep this venue's last good rows
+        kept = 0
+        for r in got:
+            try:
+                start = datetime.strptime(str(r.get("start"))[:10], "%Y-%m-%d").date()
+                end = datetime.strptime(str(r.get("end"))[:10], "%Y-%m-%d").date()
+            except ValueError:
+                continue
+            # Skip ended, far-off, one-day programs and permanent displays (over ~18 months).
+            if end < today or start > today + timedelta(days=7) or not int(r.get("min_days", 0)) <= (end - start).days <= 540:
+                continue
+            title = re.sub(r"\s+", " ", str(r.get("title") or "")).strip()
+            if not title:
+                continue
+            rows.append({"venue": vid, "title": title[:80], "museum": str(r.get("museum") or name).strip()[:40],
+                         "start": start.isoformat(), "end": end.isoformat(), "img_url": str(r.get("img") or r.get("img_url") or r.get("image_url") or ""),
+                         "link": str(r.get("link") or "") if re.match(r"^https://", str(r.get("link") or "")) else "", "sample": False})
+            kept += 1
+        if vid != "manual" or kept:
+            sources.append({"id": vid, "name": name, "ok": ok, "count": kept})
+    seen, unique = set(), []
+    for r in sorted(rows, key=lambda r: (r["end"], r["museum"])):
+        k = re.sub(r"\W", "", r["title"].lower())
+        if k not in seen:
+            seen.add(k)
+            unique.append(r)
+    limit = max(4, int(cfg.get("exhibition_limit", 40)))
     palettes = ["violet", "blue", "peach", "green"]
     result = []
-    for i, row in enumerate(picked[:4]):
+    for i, row in enumerate(unique[:limit]):
         remote = row.pop("img_url")
-        # Remote poster address (Seoul culture portal only) for the public site, where the
-        # build server abroad may not be able to download it.
-        row["image_url"] = remote if re.match(r"^https://culture\.seoul\.go\.kr/[\w./?=&%-]+$", remote or "") else ""
+        # Remote poster for the public site; only known museum hosts over https.
+        host = urlsplit(remote).hostname or ""
+        row["image_url"] = remote if remote.startswith("https://") and host in EXHIBITION_HOSTS and re.match(r"^[\w./?=&%:~+-]+$", remote) else ""
         try:
-            row["image"] = cache_thumbnail(remote, cfg.get("request_timeout", 12))
+            row["image"] = cache_thumbnail(remote, timeout)
         except Exception:
             row["image"] = ""
         row["palette"] = palettes[i % 4]
-        row["source"] = "서울 열린데이터광장"
+        row["source"] = next((n for v, n, _ in venues if v == row["venue"]), "")
         result.append(row)
     if not result:
-        return local_exhibitions()
-    return result
+        if old_rows:
+            return previous
+        return {"rows": local_exhibitions(), "sources": sources, "fetched_at": now.isoformat()}
+    return {"rows": result, "sources": sources, "fetched_at": now.isoformat()}
 
 
 # ── Calendar summary & sealing (personal events on the public site) ──────
@@ -651,6 +841,8 @@ def collect(cfg, now=None, only=None):
     only={"weather"} refreshes weather alone and carries every other section over."""
     now = now or datetime.now(KST)
     previous = previous_snapshot()
+    if isinstance(previous.get("exhibition_feed"), dict):       # rows live once, under "exhibitions"
+        previous["exhibition_feed"] = dict(previous["exhibition_feed"], rows=previous.get("exhibitions") or [])
     failed = []
     sections = {}
 
@@ -663,12 +855,13 @@ def collect(cfg, now=None, only=None):
     steps = (("weather_locations", weather_step),
              ("calendar", lambda: fetch_calendars(cfg, "personal_calendars", now, previous.get("calendar"))),
              ("sports", lambda: fetch_calendars(cfg, "sports_calendars", now, previous.get("sports"))),
-             ("exhibitions", lambda: fetch_exhibitions(cfg, now)),
+             ("exhibitions", lambda: fetch_exhibitions(cfg, now, previous.get("exhibition_feed"), force=bool(only and "exhibitions" in only))),
              ("holidays", lambda: fetch_holidays(cfg, now)))
     for name, step in steps:
         if only and name.split("_")[0] not in only:
-            if name in previous:
-                sections[name] = previous[name]
+            key = "exhibition_feed" if name == "exhibitions" else name
+            if key in previous:
+                sections[name] = previous[key]
             continue
         try:
             sections[name] = step()
@@ -677,8 +870,9 @@ def collect(cfg, now=None, only=None):
         except Exception:
             # Never log exception text: upstream errors may contain a private ICS URL.
             failed.append(name.split("_")[0])
-            if name in previous:
-                sections[name] = previous[name]
+            key = "exhibition_feed" if name == "exhibitions" else name
+            if key in previous:
+                sections[name] = previous[key]
     status = {"ok": not failed, "attempted_at": now.isoformat()}
     if failed:
         status.update(stage=", ".join(failed), message="일부 수집 실패 · 해당 항목은 이전 캐시 유지")
@@ -694,11 +888,12 @@ def collect(cfg, now=None, only=None):
                 "weather_refresh_seconds": weather_interval(cfg),
                 "weather": sections["weather_locations"][0], "weather_locations": sections["weather_locations"],
                 "calendar": sections.get("calendar", empty), "sports": sections.get("sports", empty),
-                "exhibitions": sections.get("exhibitions", []), "holidays": sections.get("holidays", []),
+                "exhibitions": (sections.get("exhibitions") or {}).get("rows", []) if isinstance(sections.get("exhibitions"), dict) else sections.get("exhibitions", []),
+                "exhibition_feed": {k: v for k, v in sections["exhibitions"].items() if k != "rows"} if isinstance(sections.get("exhibitions"), dict) else None, "holidays": sections.get("holidays", []),
                 "failed_sections": failed}
         atomic_json(BASE / "data.json", data)
         print("수집 완료" if not failed else "부분 수집 (이전 캐시 유지: " + status["stage"] + ")",
-              "[날씨만]" if only else "", now.isoformat(), flush=True)
+              ("[" + ", ".join(sorted(only)) + "만]") if only else "", now.isoformat(), flush=True)
         return not failed
     finally:
         atomic_json(BASE / "fetch_status.json", status)
