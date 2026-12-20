@@ -454,7 +454,7 @@ def cache_thumbnail(url, timeout=12):
 # sites are read at most every exhibition_refresh_seconds (default 6 h) to stay polite.
 BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 M7Dashboard/1.2"
 EXHIBITION_HOSTS = ("culture.seoul.go.kr", "www.mmca.go.kr", "www.museum.go.kr", "www.leeumhoam.org",
-                    "sehwamuseum.org", "www.kukjegallery.com")
+                    "sehwamuseum.org", "www.kukjegallery.com", "www.centrepompidou-hanwha.kr")
 MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"), 1)}
 
@@ -585,6 +585,28 @@ def venue_kukje(timeout):
     return rows
 
 
+def venue_pompidou(timeout):
+    base = "https://www.centrepompidou-hanwha.kr"
+    page = fetch_text(base + "/exhibition/list", timeout)
+    rows = []
+    for item in re.split(r'<a href="(?=/exhibition/detail\?seq=)', page)[1:]:
+        head, _, rest = item.partition(">")
+        if "exhibition-list__item" not in head:          # current list only, not the closed archive
+            continue
+        body = rest[:rest.find("</a>")]
+        parts = [x for x in (plain(x) for x in re.split(r"<[^>]+>", body)) if x]
+        idx = next((i for i, x in enumerate(parts) if parse_period(x)), None)
+        if idx is None or idx == 0:
+            continue
+        title, p = parts[idx - 1], parse_period(parts[idx])
+        if title.startswith("통합권"):                    # combined ticket, not a show
+            continue
+        img = re.search(r'(?:src|srcset)="(/upload/exhibition/[^" ]+)', body)
+        rows.append({"title": title, "museum": "퐁피두센터 한화", "start": p[0].isoformat(), "end": p[1].isoformat(),
+                     "img": base + img.group(1) if img else "", "link": base + head.split('"')[0].replace("&amp;", "&")})
+    return rows
+
+
 def venue_seoul(cfg):
     """Seoul Open Data Plaza (culturalEventInfo, 전시/미술). The 'sample' key returns at most 5 rows."""
     def read(timeout):
@@ -613,7 +635,8 @@ def venue_manual(timeout):
 VENUES = (("mmca", "국립현대미술관", venue_mmca), ("nmk", "국립중앙박물관", venue_nmk),
           ("leeum", "리움미술관", venue_leeumhoam("leeum", "LM", "리움미술관")),
           ("hoam", "호암미술관", venue_leeumhoam("hoam", "HM", "호암미술관")),
-          ("sehwa", "세화미술관", venue_sehwa), ("kukje", "국제갤러리", venue_kukje))
+          ("sehwa", "세화미술관", venue_sehwa), ("kukje", "국제갤러리", venue_kukje),
+          ("pompidou", "퐁피두센터 한화", venue_pompidou))
 
 
 def fetch_exhibitions(cfg, now, previous=None, force=False):

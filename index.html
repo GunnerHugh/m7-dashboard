@@ -406,7 +406,7 @@ function renderCalendar(){const now=kstDate(),base=new Date(Date.UTC(now.getUTCF
   :`<p class="empty">${PUBLIC_MODE&&data&&data.calendar&&data.calendar.locked&&!data.calendar.unlocked?'내 일정이 잠겨 있습니다 · 위의 「캘린더 잠김」을 눌러 GitHub로 잠금 해제하세요.':data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'내 일정이 잠겨 있습니다 · 위의 「캘린더 잠김」을 눌러 GitHub로 잠금 해제하세요.':'내 일정이 아직 연결되지 않았습니다 · 위의 캘린더 상태를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
 const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
 // Exhibitions: 4 per page, pages turn every 12 s (one timer, no animation). Tap ‹ › to turn by hand.
-const EX_PER=4,EX_HOSTS=/^https:\/\/(culture\.seoul\.go\.kr|www\.mmca\.go\.kr|www\.museum\.go\.kr|www\.leeumhoam\.org|sehwamuseum\.org|www\.kukjegallery\.com)\/[\w./?=&%:~+-]+$/;
+const EX_PER=4,EX_HOSTS=/^https:\/\/(culture\.seoul\.go\.kr|www\.mmca\.go\.kr|www\.museum\.go\.kr|www\.leeumhoam\.org|sehwamuseum\.org|www\.kukjegallery\.com|www\.centrepompidou-hanwha\.kr)\/[\w./?=&%:~+-]+$/;
 let exRows=[],exPage=0,exTimer=null;
 function exImg(r){const src=safeImage(r.image)||(PUBLIC_MODE&&EX_HOSTS.test(r.image_url||'')?r.image_url:'');return src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" loading="lazy">`:''}
 function drawExhibitions(){const pages=Math.max(1,Math.ceil(exRows.length/EX_PER));exPage=((exPage%pages)+pages)%pages;
