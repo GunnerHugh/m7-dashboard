@@ -172,26 +172,9 @@ button.summary{cursor:pointer;color:inherit}
 #calResult{min-height:1.4em;margin-top:1.2vh;font-size:.9em}
 .ok-text{color:var(--green)}
 .modal-close{position:absolute;top:2vh;right:2vw;font-size:1.4em;color:var(--muted)}
-/* ── Footer / Home / night ───────────────────────────────── */
+/* ── Footer / night ───────────────────────────────── */
 .footer{display:flex;justify-content:space-between;gap:15px;font-size:.72em;color:var(--faint);min-height:16px}
 .footer button{font-size:inherit;padding:0;color:var(--faint)}.error{color:var(--danger)!important}
-#home{flex:1;min-height:0;overflow:auto}
-.home-heading{display:flex;justify-content:space-between;align-items:center;margin:.5vh 0 2vh}
-.home-heading h1{font-size:2em;font-weight:700;margin:0 0 .4vh}
-.home-filters{display:flex;gap:10px}
-.home-filters select{border-radius:12px;padding:.6em .9em;border:1px solid var(--edge);background:var(--panel)}
-.devices{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6vw}
-.device{border-radius:22px;padding:2.4vh 1.4vw;min-height:28vh;display:flex;flex-direction:column}
-.device.on{background:linear-gradient(150deg,rgba(255,181,71,.28),var(--glass));border-color:rgba(255,181,71,.55)}
-.device-icon{width:2.8vw;height:2.8vw;min-width:40px;min-height:40px;border-radius:30%;display:grid;place-items:center;font-size:1.5em;background:var(--soft);margin-bottom:2vh}
-.device.on .device-icon{background:var(--accent);color:#fff}
-.device h3{font-size:1.25em;font-weight:700;margin:.6vh 0}
-.device .power{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:center;padding:1vh 1vw;border-radius:12px;background:var(--soft);font-weight:700;box-shadow:inset 0 1px 0 var(--highlight)}
-.device.on .power{background:var(--accent);color:#fff}
-.temp-controls{display:flex;justify-content:space-between;align-items:center;margin-top:1.4vh;font-size:1.3em;font-weight:700}
-.temp-controls button{width:2.2em;height:2.2em;border-radius:50%;background:var(--soft);box-shadow:inset 0 1px 0 var(--highlight)}
-.device-message{min-height:2.6em;font-size:.82em;color:var(--muted);margin-top:1vh;line-height:1.5}
-#homeNotice{padding:0 0 1.4vh;color:var(--muted);font-size:.9em}
 .eyebrow{font-size:.78em;letter-spacing:.14em;font-weight:700;color:var(--muted)}
 #demoNotice{position:fixed;bottom:1.2vh;left:50%;transform:translateX(-50%);font-size:11px;padding:.4em 1em;border-radius:999px;color:var(--muted)}
 body.night-mode{background:#000;color-scheme:dark;overflow:hidden}
@@ -201,7 +184,7 @@ body.night-mode{background:#000;color-scheme:dark;overflow:hidden}
 html.cursor-idle,html.cursor-idle *{cursor:none!important}
 /* ── Smaller screens (non-M7) ────────────────────────────── */
 @media(max-width:1099px),(max-height:640px){#root{height:auto;min-height:100vh;padding:20px}.grid{grid-template-columns:1fr;grid-template-rows:none}.card{min-height:360px}header{flex-direction:column;align-items:flex-start}.header-right{justify-content:flex-start}.devices{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:640px){.wx-top,.cal-layout{grid-template-columns:1fr}.devices{grid-template-columns:1fr}.match{grid-template-columns:auto 1fr auto auto auto 1fr}.when{grid-column:1/-1;justify-self:start}}
+@media(max-width:640px){.wx-top,.cal-layout{grid-template-columns:1fr}.match{grid-template-columns:auto 1fr auto auto auto 1fr}.when{grid-column:1/-1;justify-self:start}}
 </style>
 </head>
 <body>
@@ -212,7 +195,6 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
    <div><div id="date">----. --. -- (-)</div><button type="button" class="summary glass" id="summaryBox" title="누르면 날씨를 지금 업데이트합니다"><span id="summaryIcon">🌤️</span><span id="summary">오늘의 날씨를 기다리는 중</span><i class="status-dot" id="statusDot"></i></button></div>
   </div>
   <div class="header-right">
-   <nav class="segmented glass" aria-label="화면 선택"><button id="dashTab" aria-pressed="true">DASHBOARD</button><button id="homeTab" aria-pressed="false">HOME</button></nav>
    <div class="segmented glass" id="themeButtons" aria-label="테마"><button data-mode="auto" aria-pressed="true">AUTO</button><button data-mode="light" aria-pressed="false">LIGHT</button><button data-mode="dark" aria-pressed="false">DARK</button></div>
    <button type="button" class="chip glass" id="calendarSync" title="캘린더 연결 관리"><span class="mini-cal"><b id="miniCalDay">--</b></span><span id="calendarSyncText">APPLE CALENDAR · 미연동</span></button>
    <span class="chip glass">SEOUL KST · M7 DASHBOARD</span>
@@ -224,7 +206,6 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
   <article class="card glass"><div class="card-head"><span class="ico art">🏛️</span><h2>ART EXHIBITIONS · 최근 미술 전시</h2><span class="aside" id="exhibitBadge"></span></div><div class="card-body"><div class="rows" id="exhibitionRows"><p class="empty">전시 목록을 불러오는 중</p></div></div></article>
   <article class="card glass"><div class="card-head"><span class="ico sport">🏆</span><h2>SPORTS SCHEDULE</h2><span class="aside" id="sportsAside">14일 · KST</span><button type="button" class="head-btn" style="margin-left:.6vw" data-open-cal="sports">＋</button></div><div class="card-body"><div class="rows" id="sportsRows"></div></div></article>
  </section>
- <section id="home" hidden aria-label="홈 제어"><div class="home-heading"><div><h1>Make yourself at home.</h1><span class="eyebrow">SMARTTHINGS + XIAOMI HOME</span></div><div class="home-filters"><select id="roomFilter" aria-label="방 필터"><option value="">모든 방</option></select><select id="typeFilter" aria-label="유형 필터"><option value="">모든 유형</option></select></div></div><div id="homeNotice" role="status" aria-live="polite">기기 상태 대기 중</div><div class="devices" id="devices"></div></section>
  <footer class="footer"><span id="dataStatus">캐시 확인 중</span><span><span id="wakeStatus">화면 유지 확인 중</span> · <button id="blurToggle" aria-pressed="false">유리 블러 OFF</button></span></footer>
 </main>
 <div id="calModal" hidden role="dialog" aria-modal="true" aria-labelledby="calModalTitle"><div class="modal glass" style="position:relative">
@@ -234,16 +215,22 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
   <h3>📱 iPhone</h3><ol><li><b>캘린더</b> 앱 → 아래 <b>캘린더</b></li><li>연결할 캘린더 옆 <b>ⓘ</b></li><li><b>공개 캘린더</b> 켜기 → <b>링크 공유…</b> → <b>복사</b></li><li>AirDrop·메모·메시지로 이 Mac에 보낸 뒤 오른쪽에 붙여넣기</li></ol>
   <h3>💻 Mac 캘린더 앱</h3><ol><li>왼쪽 목록의 캘린더에서 <b>우클릭 → 공유 설정…</b></li><li><b>공개 캘린더</b> 체크 → 주소 옆 복사</li><li>오른쪽 <b>붙여넣기</b> 버튼 → <b>연결하기</b></li></ol>
   <p class="tiny" style="margin-top:1.4vh">링크를 아는 사람은 일정을 볼 수 있습니다. 주소는 이 Mac의 config.json에만 저장되고 화면·GitHub에는 노출되지 않습니다.</p></div>
- <div><h3 style="margin-top:0">새 캘린더</h3>
+ <div><div id="calUnlockBox" hidden><h3 style="margin-top:0">🔒 내 일정 잠금 해제</h3>
+  <p class="tiny" id="calLockInfo">공개 사이트의 개인 일정은 암호화되어 있습니다. GitHub에 설정한 비밀번호를 넣으면 <b>이 브라우저에서만</b> 보이고, 다음부터 자동으로 열립니다.</p>
+  <label for="calPw">비밀번호</label><input id="calPw" type="password" autocomplete="current-password">
+  <div class="btn-row"><button type="button" class="btn" id="calLockBtn">잠그기</button><button type="button" class="btn primary" id="calUnlockBtn">잠금 해제</button></div>
+  <div id="calPwResult" role="status" aria-live="polite"></div>
+  <p class="tiny" style="margin-top:1.4vh">캘린더 주소를 바꾸려면 Mac 터미널에서 <code>gh secret set PERSONAL_CALENDARS -R GunnerHugh/m7-dashboard</code> 를 실행해 새 공개 캘린더 링크를 붙여 넣으세요. 30분 안에 반영됩니다.</p></div>
+ <div id="calAddBox"><h3 style="margin-top:0">새 캘린더</h3>
   <label for="calUrl">캘린더 주소 (webcal:// 또는 https://…ics)</label><input id="calUrl" type="url" autocomplete="off" spellcheck="false" placeholder="webcal://p00-caldav.icloud.com/published/2/…">
   <div class="form-row"><div><label for="calName">이름</label><input id="calName" maxlength="40" placeholder="예: 내 일정, SPURS"></div>
    <div><label for="calKind">종류</label><select id="calKind"><option value="personal">내 일정</option><option value="sports">스포츠 경기</option></select></div>
    <div><label for="calColor">색</label><input id="calColor" type="color" value="#2f9be8"></div></div>
   <div class="btn-row"><button type="button" class="btn" id="calPaste">📋 붙여넣기</button><button type="button" class="btn primary" id="calAdd">연결하기</button></div>
-  <div id="calResult" role="status" aria-live="polite"></div>
+  <div id="calResult" role="status" aria-live="polite"></div></div>
   <h3>연결된 캘린더</h3><div id="calList"><p class="tiny">불러오는 중…</p></div></div>
 </div></div>
-<div id="demoNotice" class="glass" hidden>PUBLIC DEMO · 모든 데이터는 예시입니다 · 실제 기기는 제어되지 않습니다</div>
+<div id="demoNotice" class="glass" hidden>PUBLIC DEMO · 모든 데이터는 예시입니다</div>
 <section id="nightScreen" hidden aria-label="야간 시계"><button id="nightClock" type="button" aria-label="야간 시계 · 누르면 대시보드로 돌아갑니다">--:--</button></section>
 <script>
 'use strict';
@@ -267,13 +254,7 @@ const DEMO_MODE=new URLSearchParams(location.search).get('demo')==='1';
 const PUBLIC_MODE=!DEMO_MODE&&location.hostname.endsWith('.github.io');
 const NO_BACKEND=DEMO_MODE||PUBLIC_MODE;
 $('demoNotice').hidden=!NO_BACKEND;
-if(PUBLIC_MODE)$('demoNotice').textContent='PUBLIC · 실데이터 30분마다 자동 갱신 · 개인 일정 비공개 · HOME은 예시';
-const demoDevices=[
- {deviceId:'demo-light',name:'거실 전등',room:'거실',type:'light',capabilities:['switch'],status:{switch:'on',temperature:24,unit:'C'}},
- {deviceId:'demo-purifier',name:'공기청정기',room:'거실',type:'purifier',capabilities:['switch'],status:{switch:'on',temperature:24,unit:'C'}},
- {deviceId:'demo-ac',name:'에어컨',room:'침실',type:'ac',capabilities:['switch','thermostatCoolingSetpoint'],temperature_min:18,temperature_max:30,status:{switch:'off',temperature:24,unit:'C'}},
- {deviceId:'demo-fan',name:'Mi 스마트 스탠딩 선풍기 2',room:'서재',type:'fan',capabilities:['switch'],status:{switch:'off',temperature:24,unit:'C'}}
-];
+if(PUBLIC_MODE)$('demoNotice').textContent='PUBLIC · 실데이터 30분마다 자동 갱신 · 개인 일정 비공개';
 function makeDemoData(){const today=dayKey(),midnight=Date.parse(today+'T00:00:00+09:00'),at=(days,hour=10,min=0)=>new Date(midnight+days*86400000+hour*3600000+min*60000).toISOString();
  const series=(days,off)=>Array.from({length:24},(_,h)=>({time:dayKey(new Date(midnight+days*86400000))+'T'+pad(h)+':00',temperature:Math.round((-1.5+3*Math.sin((h-9)*Math.PI/12)+off)*10)/10,rain:10,code:[1,3,2,3,1][Math.floor(h/5)]}));
  const current=series(0,0),previous=series(-1,2),h=kstDate().getUTCHours();
@@ -285,14 +266,26 @@ function makeDemoData(){const today=dayKey(),midnight=Date.parse(today+'T00:00:0
   exhibitions:['빛의 층위','도시의 조각','느린 풍경','형태와 여백'].map((title,i)=>({title:title+' · 샘플 전시',museum:['샘플 현대미술관','샘플 시립미술관','샘플 사진미술관','샘플 디자인뮤지엄'][i],end:dayKey(new Date(midnight+[57,31,11,21][i]*86400000)),palette:['peach','blue','violet','green'][i],sample:true,image:''})),
   sports:{synced:true,sources:[{name:'PREMIER LEAGUE',configured:true,ok:true},{name:'SERIE A',configured:true,ok:true},{name:'NBA',configured:true,ok:true},{name:'V-LEAGUE',configured:true,ok:true},{name:'KBO',configured:true,ok:true}],
    events:[event('대한항공 vs 우리카드',0,23,30,'V-LEAGUE','#70bda3'),event('토트넘 vs 아스날',1,1,30,'PREMIER LEAGUE','#a797ee'),event('AC 밀란 vs 인터 밀란',1,4,45,'SERIE A','#5eade9'),event('골든스테이트 vs LA 레이커스',2,11,30,'NBA','#e99e65')]}}}
-function demoRequest(url,options){if(url==='/data.json')return makeDemoData();if(url==='/fetch_status.json')return {ok:true};if(url==='/exhibitions.json')return makeDemoData().exhibitions;if(url==='/api/home/devices')return {mock:true,devices:JSON.parse(JSON.stringify(demoDevices)),checked_at:Date.now()/1000};if(url==='/api/home/command'){const p=JSON.parse(options.body),d=demoDevices.find(x=>x.deviceId===p.deviceId);if(!d)throw Error('데모 기기 없음');if(p.capability==='switch'&&['on','off'].includes(p.command))d.status.switch=p.command;else if(d.capabilities.includes('thermostatCoolingSetpoint')&&p.command==='setCoolingSetpoint'&&Number.isFinite(p.arguments[0])&&p.arguments[0]>=18&&p.arguments[0]<=30)d.status.temperature=p.arguments[0];else throw Error('지원하지 않는 데모 명령');return {ok:true,mock:true,message:'데모 상태 변경 · 실제 기기는 제어되지 않습니다'}}throw Error('데모 경로 없음')}
+// Personal events on the public site are sealed by fetch_data.seal(): PBKDF2-SHA256 → HMAC-SHA256 keystream + HMAC tag.
+async function unseal(blob,pw){const enc=new TextEncoder(),b64=v=>Uint8Array.from(atob(v),c=>c.charCodeAt(0)),cat=(a,c)=>{const r=new Uint8Array(a.length+c.length);r.set(a);r.set(c,a.length);return r};
+ const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+ const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(blob.salt),iterations:blob.iter,hash:'SHA-256'},base,512));
+ const hk=raw=>crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign']),ek=await hk(bits.slice(0,32)),mk=await hk(bits.slice(32));
+ const nonce=b64(blob.nonce),ct=b64(blob.ct),want=b64(blob.tag),tag=new Uint8Array(await crypto.subtle.sign('HMAC',mk,cat(nonce,ct)));
+ if(tag.length!==want.length||tag.some((x,i)=>x!==want[i]))throw new Error('비밀번호가 맞지 않습니다');
+ const blocks=await Promise.all(Array.from({length:Math.ceil(ct.length/32)},(_,i)=>{const c=new Uint8Array(4);new DataView(c.buffer).setUint32(0,i);return crypto.subtle.sign('HMAC',ek,cat(nonce,c)).then(x=>new Uint8Array(x))}));
+ const pt=new Uint8Array(ct.length);for(let i=0;i<ct.length;i++)pt[i]=ct[i]^blocks[i>>5][i&31];return JSON.parse(new TextDecoder().decode(pt))}
+async function unlockCalendar(pw){const cal=data&&data.calendar,blob=cal&&cal.locked;if(!blob||!window.crypto||!crypto.subtle)return false;const saved=!pw;pw=pw||store.get('m7-calpw','');if(!pw)return false;
+ try{const r=await unseal(blob,pw);if(data&&data.calendar===cal){cal.events=Array.isArray(r.events)?r.events:[];cal.synced=true;cal.unlocked=true}store.set('m7-calpw',pw);renderCalendar();renderStatus();return true}
+ catch(e){if(saved)try{localStorage.removeItem('m7-calpw')}catch(_){}throw e}}
+function demoRequest(url,options){if(url==='/data.json')return makeDemoData();if(url==='/fetch_status.json')return {ok:true};if(url==='/exhibitions.json')return makeDemoData().exhibitions;throw Error('데모 경로 없음')}
 let teamLogos={};
-let theme=store.get('m7-theme','auto'), view='dashboard', data=null, fetchState=null, lastDay='', homeData=null, loadingHome=false, busy=new Set(), dataLoading=false;
+let theme=store.get('m7-theme','auto'), data=null, fetchState=null, lastDay='', dataLoading=false;
 let nightMode=false,nightInitialized=false,clockTimer=null,nightChoice=null;
 try{nightChoice=JSON.parse(store.get('m7-night','null'))}catch(e){}
 function nightSchedule(now=Date.now()){const k=new Date(now+9*3600000),h=k.getUTCHours(),active=h>=22||h<6;const boundary=Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()+(h>=22?1:0),h>=22||h<6?6:22)-9*3600000;return {active,boundary}}
 function nightPreference(now=Date.now()){const schedule=nightSchedule(now);if(nightChoice&&typeof nightChoice.active==='boolean'&&nightChoice.until===schedule.boundary&&now<nightChoice.until)return nightChoice.active;return schedule.active}
-function setNightMode(active){if(nightInitialized&&nightMode===active)return;const wasInitialized=nightInitialized;nightInitialized=true;nightMode=active;document.body.classList.toggle('night-mode',active);$('root').hidden=active;$('nightScreen').hidden=!active;if(!active&&wasInitialized){lastDay='';setView('dashboard');loadData()}if(wasInitialized){const target=$(active?'nightClock':'clockToggle');if(document.activeElement&&document.activeElement!==document.body)target.focus({preventScroll:true})}}
+function setNightMode(active){if(nightInitialized&&nightMode===active)return;const wasInitialized=nightInitialized;nightInitialized=true;nightMode=active;document.body.classList.toggle('night-mode',active);$('root').hidden=active;$('nightScreen').hidden=!active;if(!active&&wasInitialized){lastDay='';loadData()}if(wasInitialized){const target=$(active?'nightClock':'clockToggle');if(document.activeElement&&document.activeElement!==document.body)target.focus({preventScroll:true})}}
 function toggleNight(){const now=Date.now();nightChoice={active:!nightMode,until:nightSchedule(now).boundary};store.set('m7-night',JSON.stringify(nightChoice));setNightMode(!nightMode);runClock()}
 $('clockToggle').onclick=toggleNight;$('nightClock').onclick=toggleNight;
 function runClock(){if(clockTimer!==null)clearTimeout(clockTimer);tick();const interval=nightMode?60000:1000;clockTimer=setTimeout(runClock,interval-Date.now()%interval+25)}
@@ -305,13 +298,13 @@ function tick(){if(document.hidden)return;setNightMode(nightPreference());const 
  if(n.getUTCSeconds()===0){applyTheme();renderStatus()}}
 async function getJSON(url,options={},timeout=20000){if(DEMO_MODE||(PUBLIC_MODE&&url.startsWith('/api/')))return demoRequest(url,options);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch('.'+url,{...options,signal:controller.signal,cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'연결 오류');return j}finally{clearTimeout(timer)}}
 function renderStatus(){
- if(DEMO_MODE){$('dataStatus').textContent='PUBLIC DEMO · 샘플 데이터 · 실제 계정 미연결';$('calendarSyncText').textContent='APPLE CALENDAR SYNCED';$('statusDot').className='status-dot ok';return}
+ if(DEMO_MODE){$('dataStatus').textContent='PUBLIC DEMO · 샘플 데이터';$('calendarSyncText').textContent='APPLE CALENDAR SYNCED';$('statusDot').className='status-dot ok';return}
  const stale=!data||Date.now()-Date.parse(data.updated_at)>Math.max(1800,(data.refresh_seconds||900)*2)*1000;const failed=fetchState&&fetchState.ok===false;
  $('dataStatus').textContent=(PUBLIC_MODE?'PUBLIC · ':'')+(data?'마지막 수집 '+timeText(data.updated_at):'첫 수집 대기')+(failed?' · '+(fetchState.stage||'')+' 수집 실패 · 이전 캐시 유지':stale?' · 갱신 대기 / 오래된 캐시':' · LOCAL CACHE');
  $('dataStatus').classList.toggle('error',!!failed);$('statusDot').className='status-dot'+(!failed&&!stale&&data?' ok':'');$('statusDot').title=failed?'수집 일부 실패':stale?'오래된 캐시':'최신';
- if(PUBLIC_MODE){$('dataStatus').textContent+=' · GITHUB ACTIONS';$('calendarSyncText').textContent='APPLE CALENDAR · 비공개';return}
+ if(PUBLIC_MODE){$('dataStatus').textContent+=' · GITHUB ACTIONS';const c=data&&data.calendar;$('calendarSyncText').textContent=c&&c.unlocked?'APPLE CALENDAR SYNCED':c&&c.locked?'APPLE CALENDAR · 🔒 잠김':'APPLE CALENDAR · 미연동';return}
  const synced=data&&data.calendar&&data.calendar.synced;$('calendarSyncText').textContent=synced?((failed||stale)?'APPLE CALENDAR · CACHED':'APPLE CALENDAR SYNCED'):'APPLE CALENDAR · 미연동'}
-async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json'),DEMO_MODE?Promise.resolve({}):getJSON('/team_logos.json')]);if(results[2].status==='fulfilled'&&results[2].value&&typeof results[2].value==='object'){const m={};for(const [k,v] of Object.entries(results[2].value))if(v&&safeImage(v.file))m[k]=v.file;if(JSON.stringify(m)!==JSON.stringify(teamLogos)){teamLogos=m;if(data)renderSports()}}if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data&&PUBLIC_MODE){data=makeDemoData();renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
+async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json'),DEMO_MODE?Promise.resolve({}):getJSON('/team_logos.json')]);if(results[2].status==='fulfilled'&&results[2].value&&typeof results[2].value==='object'){const m={};for(const [k,v] of Object.entries(results[2].value))if(v&&safeImage(v.file))m[k]=v.file;if(JSON.stringify(m)!==JSON.stringify(teamLogos)){teamLogos=m;if(data)renderSports()}}if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports();if(PUBLIC_MODE)unlockCalendar().catch(()=>{})}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data&&PUBLIC_MODE){data=makeDemoData();renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
 function locView(w,hNow){const dec=v=>Math.abs(v).toFixed(Math.abs(v)%1?1:0),umb=w.umbrella?'우산 필요':'우산 불필요';
  const deltaWord=w.delta<0?`어제보다 <b>${dec(w.delta)}°</b> 낮음`:w.delta>0?`어제보다 <b>${dec(w.delta)}°</b> 높음`:'어제와 같음';
  const values=w.today.concat(w.yesterday).map(r=>r.temperature),lo=Math.floor(Math.min(...values)),hi=Math.ceil(Math.max(...values)),span=Math.max(1,hi-lo);
@@ -342,10 +335,19 @@ async function refreshNow(scope='weather'){if(refreshing)return;refreshing=true;
  finally{refreshing=false;$('wxSpin').classList.remove('spin')}}
 $('summaryBox').onclick=()=>refreshNow('weather');$('wxRefresh').onclick=()=>refreshNow('weather');
 // ── Calendar connect modal ─────────────────────────────────
-async function loadCalList(){if(NO_BACKEND){$('calList').innerHTML='<p class="tiny">공개 사이트에서는 저장되지 않습니다. Mac mini에서 실행하면 바로 연결됩니다.</p>';return}
+async function loadCalList(){if(PUBLIC_MODE){const c=data&&data.calendar,sp=(data&&data.sports&&data.sports.sources)||[];
+ $('calList').innerHTML=`<div class="cal-item"><i style="background:#f5a524"></i><span><b>내 일정</b> · ${c&&c.unlocked?'🔓 잠금 해제됨':c&&c.locked?'🔒 암호화되어 있음':'GitHub에 미설정'}</span></div>`+sp.map(x=>`<div class="cal-item"><i style="background:${safeColor(x.color||'#879cbf')}"></i><span><b>${esc(x.name)}</b> · ${esc(x.league||'스포츠')} · ${x.ok===false?'수집 실패(이전 일정 유지)':'정상'}</span></div>`).join('');return}
+ if(NO_BACKEND){$('calList').innerHTML='<p class="tiny">공개 사이트에서는 저장되지 않습니다. Mac mini에서 실행하면 바로 연결됩니다.</p>';return}
  try{const r=await getJSON('/api/calendars');$('calList').innerHTML=r.calendars.filter(c=>c.configured).map(c=>`<div class="cal-item"><i style="background:${safeColor(c.color)}"></i><span>${esc(c.name)} <small>· ${c.kind==='sports'?'스포츠':'내 일정'} · ${esc(c.host)}</small></span><button type="button" data-kind="${c.kind}" data-index="${c.index}">연결 해제</button></div>`).join('')||'<p class="tiny">아직 연결된 캘린더가 없습니다.</p>'}
  catch(e){$('calList').innerHTML=`<p class="tiny error">${esc(e.message)}</p>`}}
-function openCal(kind){$('calKind').value=kind==='sports'?'sports':'personal';$('calResult').textContent='';$('calModal').hidden=false;loadCalList();setTimeout(()=>$('calUrl').focus(),0)}
+function openCal(kind){$('calKind').value=kind==='sports'?'sports':'personal';$('calResult').textContent='';$('calModal').hidden=false;loadCalList();
+ if(PUBLIC_MODE){const c=data&&data.calendar;$('calAddBox').hidden=true;$('calUnlockBox').hidden=false;$('calPwResult').textContent=c&&c.unlocked?'✓ 잠금 해제됨 · 이 브라우저에서 일정이 보입니다.':c&&c.locked?'':'아직 GitHub에 내 일정이 설정되지 않았습니다. 아래 안내대로 설정하면 30분 안에 잠긴 일정이 올라옵니다.';$('calPwResult').className=c&&c.unlocked?'ok-text':'';setTimeout(()=>$('calPw').focus(),0);return}
+ setTimeout(()=>$('calUrl').focus(),0)}
+$('calUnlockBtn').onclick=async()=>{const res=$('calPwResult'),pw=$('calPw').value;res.className='';if(!pw){res.textContent='비밀번호를 입력하세요.';res.className='error';return}
+ if(!(data&&data.calendar&&data.calendar.locked)){res.textContent='잠긴 일정이 아직 없습니다. GitHub 설정 후 30분 안에 올라옵니다.';res.className='error';return}
+ $('calUnlockBtn').disabled=true;res.textContent='여는 중…';try{await unlockCalendar(pw);$('calPw').value='';res.textContent=`✓ 잠금 해제 · 일정 ${data.calendar.events.length}건을 불러왔습니다.`;res.className='ok-text'}catch(e){res.textContent=e.message;res.className='error'}finally{$('calUnlockBtn').disabled=false}};
+$('calPw').addEventListener('keydown',e=>{if(e.key==='Enter')$('calUnlockBtn').click()});
+$('calLockBtn').onclick=()=>{try{localStorage.removeItem('m7-calpw')}catch(_){}if(data&&data.calendar){data.calendar.events=[];data.calendar.unlocked=false;data.calendar.synced=false}renderCalendar();renderStatus();$('calPwResult').textContent='잠갔습니다. 이 브라우저에서 비밀번호를 지웠습니다.';$('calPwResult').className=''};
 function closeCal(){$('calModal').hidden=true}
 $('calendarSync').onclick=()=>openCal('personal');document.querySelectorAll('[data-open-cal]').forEach(b=>b.onclick=()=>openCal(b.dataset.openCal));
 $('calClose').onclick=closeCal;$('calModal').addEventListener('click',e=>{if(e.target.id==='calModal')closeCal()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('calModal').hidden)closeCal()});
@@ -355,7 +357,7 @@ $('calAdd').onclick=async()=>{const url=$('calUrl').value.trim(),res=$('calResul
  if(!/^(webcal|https):\/\//i.test(url)){res.textContent='webcal:// 또는 https:// 로 시작하는 주소를 넣어 주세요.';res.className='error';return}
  if(NO_BACKEND){res.textContent='공개 사이트에서는 저장하지 않습니다.';return}
  $('calAdd').disabled=true;res.textContent='주소를 확인하고 일정을 불러오는 중…';
- try{const r=await calPost({action:'add',kind:$('calKind').value,url,name:$('calName').value,color:$('calColor').value});res.textContent=`✓ ${r.added} 연결 완료 · 일정을 반영했습니다.`;res.className='ok-text';$('calUrl').value='';$('calName').value='';data=null;await loadData();loadCalList()}
+ try{const r=await calPost({action:'add',kind:$('calKind').value,url,name:$('calName').value,color:$('calColor').value});const i=r.info||{};const warn=i.events!==undefined&&!i.upcoming;res.textContent=`✓ ${r.added} 연결 완료`+(i.title?` · 캘린더 이름 「${i.title}」`:'')+(i.events!==undefined?` · 전체 ${i.events}건, 앞으로 60일 ${i.upcoming}건`:'')+(warn?` · ⚠ 다가오는 일정이 없습니다${i.last?` (마지막 일정 ${i.last})`:''}. 다른 캘린더의 링크인지 확인하세요.`:'');res.className=warn?'error':'ok-text';$('calUrl').value='';$('calName').value='';data=null;await loadData();loadCalList()}
  catch(e){res.textContent=e.message;res.className='error'}finally{$('calAdd').disabled=false}};
 $('calList').addEventListener('click',async e=>{const b=e.target.closest('button[data-kind]');if(!b)return;if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='한 번 더 누르면 해제';return}
  b.disabled=true;try{await calPost({action:'remove',kind:b.dataset.kind,index:+b.dataset.index});data=null;await loadData();loadCalList()}catch(err){$('calResult').textContent=err.message;$('calResult').className='error';b.disabled=false}});
@@ -370,7 +372,7 @@ function renderCalendar(){const now=kstDate(),year=now.getUTCFullYear(),month=no
  const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
  $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?md(ms)+' (오늘)':mdw(ms);
   return `<div class="event" style="border-left-color:${c};background:${hexA(c,.13)}"><b style="color:${c}">${esc(label)}</b><span title="${esc(e.title)}">${e.all_day?'':esc(hm(ms))+'&nbsp; '}${esc(e.title)}</span></div>`}).join('')
-  :`<p class="empty">${data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?'공개 사이트에서는 개인 일정을 표시하지 않습니다.':'캘린더를 연결해 보세요.'}</p>`}
+  :`<p class="empty">${data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'🔒 내 일정이 잠겨 있습니다 · 위의 캘린더 배지를 눌러 비밀번호를 입력하세요.':'내 일정이 아직 연결되지 않았습니다 · 캘린더 배지를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
 const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
 function renderExhibitions(rows=[]){$('exhibitBadge').textContent=rows.some(r=>r.sample)?'SAMPLE':(rows[0]&&rows[0].source)||'';
  $('exhibitionRows').innerHTML=rows.slice(0,4).map(r=>{const pal=TONES[r.palette]?r.palette:'blue',c=TONES[pal],n=ddayN(r.end);
@@ -399,16 +401,8 @@ function renderSports(){const sports=data&&data.sports,now=Date.now(),end=now+14
  if(sports)$('sportsAside').textContent=`구독 ${sports.sources.filter(s=>s.configured).length}개 · 14일 · KST`;
  $('sportsRows').innerHTML=html||'<p class="empty">다음 경기를 기다리는 시간.<br><span class="tiny">연결된 스포츠 캘린더의 14일 이내 경기를 표시합니다.</span></p>';
  $('sportsRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.replaceWith(document.createTextNode(img.dataset.initials)),{once:true}))}
-function setView(next){view=next;$('dashboard').hidden=next!=='dashboard';$('home').hidden=next!=='home';$('dashTab').setAttribute('aria-pressed',String(next==='dashboard'));$('homeTab').setAttribute('aria-pressed',String(next==='home'));if(next==='home')loadHome()}
-$('dashTab').onclick=()=>setView('dashboard');$('homeTab').onclick=()=>setView('home');
-const types={light:'전등',purifier:'공기청정기',ac:'에어컨',fan:'선풍기'},icons={light:'💡',purifier:'🌀',ac:'❄️',fan:'🪭'};
-function filters(){for(const [id,key,label] of [['roomFilter','room','모든 방'],['typeFilter','type','모든 유형']]){const sel=$(id),old=sel.value;const values=[...new Set(homeData.devices.map(d=>d[key]||'기타'))];sel.innerHTML=`<option value="">${label}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(types[v]||v)}</option>`).join('');sel.value=values.includes(old)?old:''}}
-async function loadHome(){if(loadingHome||busy.size)return;loadingHome=true;try{homeData=await getJSON('/api/home/devices',{},90000);filters();renderHome();$('homeNotice').textContent=homeData.mock?'MOCK MODE · 연동 전 체험용 상태입니다. 실제 기기는 제어되지 않습니다.':'SmartThings 연결 · 상태는 25초 간격으로 확인합니다.';$('homeNotice').classList.remove('error')}catch(e){$('homeNotice').textContent=e.message+' · 기존 상태 유지';$('homeNotice').classList.add('error');if(homeData){homeData.devices.forEach(d=>{d.stale=true;d.error='상태 연결 실패'});renderHome()}}finally{loadingHome=false}}
-function renderHome(){if(!homeData)return;const rows=homeData.devices.filter(d=>(!$('roomFilter').value||(d.room||'기타')===$('roomFilter').value)&&(!$('typeFilter').value||(d.type||'기타')===$('typeFilter').value));$('devices').innerHTML=rows.map(d=>{const s=d.status||{},on=s.switch==='on',pending=busy.has(d.deviceId),caps=d.capabilities||[],canPower=caps.includes('switch')&&['on','off'].includes(s.switch),canTemp=caps.includes('thermostatCoolingSetpoint')&&Number.isFinite(s.temperature)&&s.unit==='C',disabled=pending||d.stale;return `<article class="device glass ${on?'on':''}" aria-busy="${pending}"><div class="device-icon">${icons[d.type]||'◌'}</div><div class="eyebrow">${esc(d.room||'기타')}</div><h3>${esc(d.name)}</h3><div class="tiny">${esc(types[d.type]||d.type||'기기')}${homeData.mock?' · MOCK':''}</div>${caps.includes('thermostatCoolingSetpoint')?`<div class="temp-controls"><button aria-label="설정온도 낮추기" data-device="${esc(d.deviceId)}" data-action="minus" ${disabled||!canTemp||s.temperature<=(d.temperature_min||18)?'disabled':''}>−</button><span>${canTemp?s.temperature+'°C':'—'}</span><button aria-label="설정온도 높이기" data-device="${esc(d.deviceId)}" data-action="plus" ${disabled||!canTemp||s.temperature>=(d.temperature_max||30)?'disabled':''}>+</button></div>`:''}<div class="device-message ${d.error?'error':''}">${esc(d.error||(!canPower?'SmartThings capability 매핑 확인':on?'켜져 있음':'꺼져 있음'))}</div><button class="power" data-device="${esc(d.deviceId)}" data-action="power" aria-pressed="${on}" ${disabled||!canPower?'disabled':''}><span>${pending?'요청 중…':on?'ON':'OFF'}</span><span>${canPower?'⏻':'상태 확인 필요'}</span></button></article>`}).join('')||'<p class="empty">등록된 기기가 없습니다.</p>'}
-$('roomFilter').onchange=renderHome;$('typeFilter').onchange=renderHome;
-$('devices').addEventListener('click',async e=>{const b=e.target.closest('button[data-device]');if(!b||b.disabled||busy.size||loadingHome)return;const d=homeData.devices.find(x=>x.deviceId===b.dataset.device),action=b.dataset.action,payload={deviceId:d.deviceId,capability:action==='power'?'switch':'thermostatCoolingSetpoint',command:action==='power'?(d.status.switch==='on'?'off':'on'):'setCoolingSetpoint',arguments:action==='power'?[]:[d.status.temperature+(action==='plus'?1:-1)]};busy.add(d.deviceId);renderHome();try{const result=await getJSON('/api/home/command',{method:'POST',headers:{'Content-Type':'application/json','X-M7-Request':'1'},body:JSON.stringify(payload)});$('homeNotice').textContent=result.message;$('homeNotice').classList.remove('error');busy.delete(d.deviceId);await loadHome()}catch(error){$('homeNotice').textContent=error.message+' · 상태를 다시 확인한 후 재시도하세요';$('homeNotice').classList.add('error');d.stale=true;d.error='요청 결과 확인 필요';busy.delete(d.deviceId);renderHome()}finally{busy.delete(d.deviceId)}});
 let wake=null;async function requestWake(){if(document.visibilityState!=='visible')return;if(!('wakeLock' in navigator)){$('wakeStatus').textContent='Wake Lock 미지원 · caffeinate 사용';return}if(wake&&!wake.released)return;try{wake=await navigator.wakeLock.request('screen');$('wakeStatus').textContent='화면 유지 ON';wake.addEventListener('release',()=>{$('wakeStatus').textContent='화면 유지 해제 · caffeinate 병행'})}catch(e){$('wakeStatus').textContent='화면 유지 요청 불가 · caffeinate 사용'}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){requestWake();runClock();if(!nightMode){loadData();if(view==='home')loadHome()}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){requestWake();runClock();if(!nightMode)loadData()}});
 document.addEventListener('pointerdown',()=>{if(!wake||wake.released)requestWake()});
 // Cursor idle control: one pending timer, with no continuous polling.
 const CURSOR_IDLE_MS=60000;let lastMouseMove=Date.now(),cursorTimer=null;
@@ -418,7 +412,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCurso
 // Burn-in: shift the root by 1–2px every 5 minutes (no animation).
 let shift=0;const offsets=[[0,0],[1,1],[-1,1],[-1,-1],[1,-1],[0,2],[2,0],[0,-2],[-2,0]];setInterval(()=>{shift=(shift+1)%offsets.length;const [x,y]=offsets[shift];$('root').style.transform=`translate(${x}px,${y}px)`;$('nightClock').style.transform=`translate(${x}px,${y}px)`},300000);
 function setBlur(on){document.body.classList.toggle('blur',on);$('blurToggle').textContent='유리 블러 '+(on?'ON':'OFF');$('blurToggle').setAttribute('aria-pressed',String(on));store.set('m7-glass',on?'1':'0')}$('blurToggle').onclick=()=>setBlur(!document.body.classList.contains('blur'));setBlur(store.get('m7-glass','1')==='1');
-applyTheme();runClock();requestWake();if(!nightMode)loadData();setInterval(()=>{if(!document.hidden&&!nightMode)loadData()},60000);setInterval(()=>{if(view==='home'&&!document.hidden&&!nightMode)loadHome()},25000);
+applyTheme();runClock();requestWake();if(!nightMode)loadData();setInterval(()=>{if(!document.hidden&&!nightMode)loadData()},60000);
 setInterval(()=>{if(!document.hidden&&!nightMode&&data){renderSports();renderCalendar()}},300000);
 </script>
 </body></html>

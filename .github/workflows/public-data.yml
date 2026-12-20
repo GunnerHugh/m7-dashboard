@@ -39,6 +39,8 @@ jobs:
         env:
           SPORTS_CALENDARS: ${{ secrets.SPORTS_CALENDARS }}
           SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
+          PERSONAL_CALENDARS: ${{ secrets.PERSONAL_CALENDARS }}
+          CALENDAR_PASSWORD: ${{ secrets.CALENDAR_PASSWORD }}
           TZ: Asia/Seoul
         run: python .github/scripts/build_public.py
       - name: Save data and logos for the next run

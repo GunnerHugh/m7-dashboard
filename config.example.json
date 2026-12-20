@@ -54,53 +54,6 @@
       "league": "KBO"
     }
   ],
-  "smartthings_token": "",
-  "home_cache_seconds": 25,
-  "home_devices": [
-    {
-      "deviceId": "demo-light",
-      "name": "거실 전등",
-      "room": "거실",
-      "type": "light",
-      "component": "main",
-      "capabilities": [
-        "switch"
-      ]
-    },
-    {
-      "deviceId": "demo-purifier",
-      "name": "공기청정기",
-      "room": "거실",
-      "type": "purifier",
-      "component": "main",
-      "capabilities": [
-        "switch"
-      ]
-    },
-    {
-      "deviceId": "demo-ac",
-      "name": "에어컨",
-      "room": "침실",
-      "type": "ac",
-      "component": "main",
-      "capabilities": [
-        "switch",
-        "thermostatCoolingSetpoint"
-      ],
-      "temperature_min": 18,
-      "temperature_max": 30
-    },
-    {
-      "deviceId": "demo-fan",
-      "name": "Mi 스마트 스탠딩 선풍기 2",
-      "room": "서재",
-      "type": "fan",
-      "component": "main",
-      "capabilities": [
-        "switch"
-      ]
-    }
-  ],
   "server": {
     "host": "127.0.0.1",
     "port": 8000,

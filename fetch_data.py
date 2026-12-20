@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """M7 collector. Python 3.9+, standard library only; atomic last-good snapshots."""
 import argparse
+import base64
 import hashlib
+import hmac
 import subprocess
 import unicodedata
 import calendar
@@ -470,6 +472,52 @@ def fetch_exhibitions(cfg, now):
     if not result:
         return local_exhibitions()
     return result
+
+
+# ── Calendar summary & sealing (personal events on the public site) ──────
+def calendar_summary(text, now=None):
+    """What a feed contains: its own name, total events, upcoming (60 days) and the last event date."""
+    now = now or datetime.now(KST)
+    unfolded = re.sub(r"\r?\n[ \t]", "", text)
+    name = re.search(r"^X-WR-CALNAME[^:]*:(.*)$", unfolded, flags=re.M)
+    events = properties(text)
+    starts = sorted(first(e, "DTSTART")[:8] for e in events if first(e, "DTSTART"))
+    upcoming = parse_ics(text, {"name": "check"}, now, now + timedelta(days=60), window_start=now, strict=False)
+    last = starts[-1] if starts else ""
+    return {"title": unescape(name.group(1)).strip()[:60] if name else "", "events": len(events),
+            "upcoming": len(upcoming), "last": f"{last[:4]}-{last[4:6]}-{last[6:8]}" if last else ""}
+
+
+SEAL_ITERATIONS = 210_000
+
+
+def _keystream_xor(key, nonce, data):
+    out = bytearray(len(data))
+    for block in range(0, len(data), 32):
+        pad = hmac.new(key, nonce + (block // 32).to_bytes(4, "big"), hashlib.sha256).digest()
+        for i, byte in enumerate(data[block:block + 32]):
+            out[block + i] = byte ^ pad[i]
+    return bytes(out)
+
+
+def seal(value, password, iterations=SEAL_ITERATIONS):
+    """Encrypt-then-MAC with stdlib only: PBKDF2-SHA256 → HMAC-SHA256 counter keystream + HMAC tag.
+    The browser reverses it with WebCrypto (see unseal() in index.html)."""
+    salt, nonce = os.urandom(16), os.urandom(16)
+    key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations, dklen=64)
+    plain = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    cipher = _keystream_xor(key[:32], nonce, plain)
+    tag = hmac.new(key[32:], nonce + cipher, hashlib.sha256).digest()
+    b64 = lambda raw: base64.b64encode(raw).decode("ascii")
+    return {"v": 1, "iter": iterations, "salt": b64(salt), "nonce": b64(nonce), "ct": b64(cipher), "tag": b64(tag)}
+
+
+def unseal(blob, password):
+    raw = {k: base64.b64decode(blob[k]) for k in ("salt", "nonce", "ct", "tag")}
+    key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), raw["salt"], blob["iter"], dklen=64)
+    if not hmac.compare_digest(hmac.new(key[32:], raw["nonce"] + raw["ct"], hashlib.sha256).digest(), raw["tag"]):
+        raise ValueError("비밀번호가 맞지 않습니다")
+    return json.loads(_keystream_xor(key[:32], raw["nonce"], raw["ct"]).decode("utf-8"))
 
 
 # ── Team logos (TheSportsDB, free key 123) ───────────────────────────────

@@ -144,7 +144,7 @@ class CollectorTests(unittest.TestCase):
     def test_success_atomic_and_no_urls(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(f, "BASE", Path(folder)):
             with patch.object(f, "fetch_weather", return_value={}), patch.object(f, "fetch_calendars", return_value={}), patch.object(f, "fetch_exhibitions", return_value=[]):
-                self.assertTrue(f.collect({"smartthings_token": "SECRET"}, NOW))
+                self.assertTrue(f.collect({}, NOW))
             result = (Path(folder) / "data.json").read_text(encoding="utf-8")
             self.assertNotIn("SECRET", result)
             self.assertFalse((Path(folder) / "data.json.tmp").exists())
@@ -162,51 +162,6 @@ class CollectorTests(unittest.TestCase):
         raw["hourly"]["temperature_2m"][5] = None
         with patch.object(f, "download", return_value=json.dumps(raw)), self.assertRaises(ValueError):
             f.fetch_weather({}, NOW)
-
-
-class GatewayTests(unittest.TestCase):
-    def setUp(self):
-        self.cfg = f.read_json(f.BASE / "config.example.json")
-        self.gw = s.Gateway()
-
-    def test_mock_command_and_no_token_leak(self):
-        payload = {"deviceId": "demo-light", "capability": "switch", "command": "on", "arguments": []}
-        self.assertTrue(self.gw.command(self.cfg, payload)["mock"])
-        result = self.gw.devices(self.cfg)
-        self.assertEqual(result["devices"][0]["status"]["switch"], "on")
-        self.assertNotIn("smartthings_token", json.dumps(result))
-
-    def test_unauthorized_commands(self):
-        bad = [None, [], {"deviceId": "other"}, {"deviceId": "demo-light", "capability": "lock", "command": "unlock"},
-               {"deviceId": "demo-ac", "capability": "thermostatCoolingSetpoint", "command": "setCoolingSetpoint", "arguments": [100]},
-               {"deviceId": "demo-light", "capability": "switch", "command": "on", "arguments": [1]}]
-        for payload in bad:
-            with self.subTest(payload=payload), self.assertRaises(ValueError):
-                self.gw.command(self.cfg, payload)
-
-    def test_cache_and_failed_live_status_not_mock(self):
-        self.cfg["smartthings_token"] = "SECRET"
-        response = {"components": {"main": {"switch": {"switch": {"value": "on"}}}}}
-        with patch.object(self.gw, "request", return_value=response) as request:
-            first = self.gw.devices(self.cfg)
-            self.gw.devices(self.cfg)
-            self.assertEqual(request.call_count, 4)
-        self.gw.expires = 0
-        with patch.object(self.gw, "request", side_effect=RuntimeError("SmartThings HTTP 401")):
-            stale = self.gw.devices(self.cfg)
-        self.assertFalse(stale["mock"])
-        self.assertTrue(stale["devices"][0]["stale"])
-        self.assertEqual(stale["devices"][0]["status"], first["devices"][0]["status"])
-        self.assertNotIn("SECRET", json.dumps(stale))
-
-    def test_proxy_body_and_cache_invalidation(self):
-        self.cfg["smartthings_token"] = "SECRET"
-        payload = {"deviceId": "demo-ac", "capability": "thermostatCoolingSetpoint", "command": "setCoolingSetpoint", "arguments": [23]}
-        with patch.object(self.gw, "request", return_value={}) as request:
-            self.gw.command(self.cfg, payload)
-        self.assertEqual(request.call_args.args[1], "/devices/demo-ac/commands")
-        self.assertEqual(request.call_args.args[2]["commands"][0]["arguments"], [23])
-        self.assertEqual(self.gw.expires, 0)
 
 
 class ServerTests(unittest.TestCase):
@@ -240,20 +195,21 @@ class ServerTests(unittest.TestCase):
     def test_host_and_origin_denied(self):
         for headers in ({"Host": "attacker.test"}, {"Origin": "https://attacker.test"}):
             with self.assertRaises(HTTPError) as ctx:
-                urlopen(Request(self.url + "/api/home/devices", headers=headers))
+                urlopen(Request(self.url + "/api/calendars", headers=headers))
             self.assertEqual(ctx.exception.code, 403)
             ctx.exception.close()
 
-    def test_post_header_and_mock_roundtrip(self):
-        body = json.dumps({"deviceId": "demo-light", "capability": "switch", "command": "on", "arguments": []}).encode()
+    def test_post_requires_header_and_home_api_removed(self):
+        body = json.dumps({"scope": "weather"}).encode()
         with self.assertRaises(HTTPError) as ctx:
-            urlopen(Request(self.url + "/api/home/command", data=body, headers={"Content-Type": "application/json"}))
+            urlopen(Request(self.url + "/api/refresh", data=body, headers={"Content-Type": "application/json"}))
         self.assertEqual(ctx.exception.code, 403)
         ctx.exception.close()
-        with urlopen(Request(self.url + "/api/home/command", data=body, headers={"Content-Type": "application/json", "X-M7-Request": "1"})) as response:
-            self.assertTrue(json.load(response)["ok"])
-        with urlopen(self.url + "/api/home/devices") as response:
-            self.assertEqual(json.load(response)["devices"][0]["status"]["switch"], "on")
+        for path in ("/api/home/devices", "/api/home/command"):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as ctx:
+                urlopen(Request(self.url + path, data=body, headers={"Content-Type": "application/json", "X-M7-Request": "1"}))
+            self.assertEqual(ctx.exception.code, 404)
+            ctx.exception.close()
 
 
 class CalendarApiTests(unittest.TestCase):
@@ -263,7 +219,7 @@ class CalendarApiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
             (base / "config.json").write_text(json.dumps({"personal_calendars": [{"name": "Personal", "url": ""}],
-                                                          "smartthings_token": "SECRET"}), encoding="utf-8")
+                                                          "weather_refresh_seconds": 123}), encoding="utf-8")
             feed = ics("UID:x\nDTSTART:20261221T010000Z")
             with patch.object(f, "BASE", base), patch.object(s, "BASE", base), \
                     patch.object(f, "download", return_value=feed), \
@@ -273,7 +229,7 @@ class CalendarApiTests(unittest.TestCase):
                 saved = f.read_json(base / "config.json")
                 self.assertEqual(len(saved["personal_calendars"]), 1)          # placeholder replaced
                 self.assertTrue(saved["personal_calendars"][0]["url"].endswith("PRIVATE"))
-                self.assertEqual(saved["smartthings_token"], "SECRET")          # other settings kept
+                self.assertEqual(saved["weather_refresh_seconds"], 123)          # other settings kept
                 self.assertEqual(oct((base / "config.json").stat().st_mode & 0o777), "0o600")
                 self.assertNotIn("PRIVATE", json.dumps(result))
                 self.assertEqual(result["calendars"][0]["host"], "p1-caldav.icloud.com")
@@ -337,6 +293,21 @@ class ExhibitionTests(unittest.TestCase):
             result = f.fetch_exhibitions({}, NOW)
         self.assertEqual([(r["title"], r["museum"], r["end"]) for r in result], [("새 전시", "서울시립미술관", "2027-03-01")])
         self.assertFalse(result[0]["sample"])
+
+
+class SealTests(unittest.TestCase):
+    def test_round_trip_and_wrong_password(self):
+        events = [{"title": "가족 저녁 식사", "start": "2026-12-24T19:00:00+09:00"}] * 5
+        blob = f.seal({"events": events}, "correct horse", iterations=1000)
+        self.assertNotIn("가족", json.dumps(blob, ensure_ascii=False))
+        self.assertEqual(f.unseal(blob, "correct horse")["events"], events)
+        with self.assertRaises(ValueError):
+            f.unseal(blob, "wrong")
+
+    def test_calendar_summary_flags_feed_without_upcoming_events(self):
+        text = ics("UID:a\nSUMMARY:old\nDTSTART:20260509T100000Z").replace("BEGIN:VCALENDAR", "BEGIN:VCALENDAR\nX-WR-CALNAME:⚽️Match Event")
+        info = f.calendar_summary(text, NOW)
+        self.assertEqual((info["title"], info["events"], info["upcoming"], info["last"]), ("⚽️Match Event", 1, 0, "2026-05-09"))
 
 
 if __name__ == "__main__":
