@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><title>M7 Dashboard</title>
+<style>
+/* ── Theme tokens ─────────────────────────────────────────── */
+:root[data-theme="dark"]{color-scheme:dark;--bg:#151a35;--mesh1:#1c5068;--mesh2:#5b2c66;--mesh3:#262b55;--mesh4:#3a2350;
+ --glass:rgba(52,58,96,.50);--glass-end:rgba(36,40,72,.32);--edge:rgba(255,255,255,.13);--line:rgba(255,255,255,.10);--highlight:rgba(255,255,255,.20);
+ --text:#f4f6fc;--muted:#aab2cb;--faint:rgba(200,208,230,.42);--accent:#ffb547;--blue:#4fb3ff;--green:#34c77b;
+ --soft:rgba(255,255,255,.06);--panel:rgba(255,255,255,.05);--selected:rgba(255,255,255,.14);--shadow:0 18px 40px rgba(5,8,25,.25);--danger:#ff9aa6;--today-ring:rgba(255,255,255,.22)}
+:root[data-theme="light"]{color-scheme:light;--bg:#eef1f8;--mesh1:#cfe4f6;--mesh2:#e7dcf6;--mesh3:#f9e4d6;--mesh4:#dfe8fb;
+ --glass:rgba(255,255,255,.66);--glass-end:rgba(255,255,255,.44);--edge:rgba(255,255,255,.95);--line:rgba(60,80,120,.10);--highlight:rgba(255,255,255,1);
+ --text:#1d2433;--muted:#5d6880;--faint:rgba(90,104,130,.45);--accent:#f39a1e;--blue:#2f9be8;--green:#22a463;
+ --soft:rgba(70,90,130,.06);--panel:rgba(255,255,255,.55);--selected:rgba(70,90,140,.10);--shadow:0 14px 34px rgba(80,100,150,.12);--danger:#c23a4d;--today-ring:rgba(47,155,232,.22)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Apple SD Gothic Neo","Segoe UI",sans-serif;color:var(--text);
+ background:radial-gradient(ellipse at 0% 95%,var(--mesh1),transparent 55%),radial-gradient(ellipse at 100% 75%,var(--mesh2),transparent 55%),
+ radial-gradient(ellipse at 20% 0%,var(--mesh3),transparent 60%),radial-gradient(ellipse at 75% 30%,var(--mesh4),transparent 55%),var(--bg);
+ min-height:100vh;font-size:clamp(12px,.9vw,20px);-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+button:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:3px}button:disabled{opacity:.45;cursor:wait}
+[hidden]{display:none!important}
+.glass{border:1px solid var(--edge);background:linear-gradient(150deg,var(--glass),var(--glass-end));box-shadow:inset 0 1px 0 var(--highlight),var(--shadow)}
+.blur .glass{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+/* ── Layout ───────────────────────────────────────────────── */
+#root{height:100vh;padding:3.4vh 3.2vw 1.4vh;display:flex;flex-direction:column;gap:2.4vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:2vw;min-height:11vh}
+.clock-group{display:flex;align-items:center;gap:1.6vw}
+.clock-button{display:flex;align-items:baseline;gap:.3vw;padding:0;border-radius:10px;text-align:left}
+#clock{font-size:clamp(48px,4.4vw,96px);font-weight:700;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1}
+#seconds{font-size:clamp(14px,1vw,22px);font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums;width:1.6em}
+#date{font-size:clamp(18px,1.5vw,32px);font-weight:700;letter-spacing:-.01em}
+.summary{margin-top:.9vh;display:inline-flex;align-items:center;gap:.5em;font-size:.95em;padding:.45em .9em;border-radius:12px}
+.status-dot{width:.5em;height:.5em;border-radius:50%;background:var(--accent);display:inline-block}
+.status-dot.ok{background:var(--green)}
+.header-right{display:flex;align-items:center;gap:.8vw;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:inline-flex;align-items:center;gap:.6em;padding:.75em 1.2em;border-radius:999px;font-size:.95em;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+.segmented{display:flex;gap:2px;padding:4px;border-radius:999px}
+.segmented button{font-size:.78em;font-weight:700;letter-spacing:.06em;padding:.6em 1.05em;border-radius:999px;color:var(--muted)}
+.segmented button[aria-pressed="true"]{background:var(--selected);color:var(--text);box-shadow:inset 0 1px 0 var(--highlight)}
+.mini-cal{display:inline-flex;flex-direction:column;width:1.55em;height:1.55em;border-radius:.3em;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);flex-shrink:0}
+.mini-cal::before{content:"";height:28%;background:#f0484a}
+.mini-cal b{flex:1;display:grid;place-items:center;color:#222;font-size:.62em;font-weight:700;line-height:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2.6vh 1.6vw;flex:1;min-height:0}
+.card{border-radius:22px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.card-head{display:flex;align-items:center;gap:.8vw;padding:1.5vh 1.3vw;border-bottom:1px solid var(--line);flex-shrink:0}
+.card-head h2{margin:0;font-size:clamp(15px,1.3vw,28px);font-weight:700;letter-spacing:.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-head .aside{margin-left:auto;font-size:.8em;color:var(--muted);white-space:nowrap}
+.ico{width:clamp(28px,2.2vw,46px);height:clamp(28px,2.2vw,46px);border-radius:24%;display:grid;place-items:center;font-size:clamp(16px,1.25vw,26px);flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.ico.weather{background:linear-gradient(160deg,#5fb6ff,#2f7de1)}.ico.art{background:linear-gradient(160deg,#f6efe2,#d9cbb1)}.ico.sport{background:linear-gradient(160deg,#4fd77f,#21a556)}
+.ico.cal{background:#fff;flex-direction:column;display:flex;overflow:hidden}.ico.cal::before{content:"";height:26%;width:100%;background:#f0484a}
+.ico.cal b{flex:1;display:grid;place-items:center;color:#222;font-size:.78em;font-weight:500}
+.card-body{flex:1;min-height:0;padding:1.6vh 1.3vw;display:flex;flex-direction:column}
+.empty{padding:2vh .3vw;color:var(--muted);font-size:.95em;line-height:1.7}.tiny{font-size:.78em;color:var(--muted)}
+/* ── Weather ──────────────────────────────────────────────── */
+.wx-top{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:1.6vw;flex:1;min-height:0}
+.temperature{font-size:clamp(44px,3.9vw,86px);font-weight:700;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.wx-copy{color:var(--muted);font-size:1.05em;margin:.7vh 0 1.6vh}
+.rain-box{border-radius:14px;padding:1.1vh 1vw;background:var(--panel);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--highlight)}
+.rain-box div:first-child{font-size:.98em}
+.gauge{height:6px;border-radius:9px;background:var(--soft);margin-top:1vh;overflow:hidden}.gauge span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#2f9be8,#4fd0ff)}
+.chart-wrap{position:relative;display:flex;flex-direction:column;min-height:0}
+.chart-labels{display:flex;justify-content:space-between;font-size:.85em;color:var(--muted)}
+.chart-box{position:relative;flex:1;min-height:6vh;margin:.6vh .4vw}
+.chart-box svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.pt{position:absolute;width:.85em;height:.85em;border-radius:50%;transform:translate(-50%,-50%);border:2px solid #fff;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+.pt.y{background:var(--blue)}.pt.t{background:var(--accent)}
+.hourly{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);margin-top:1.4vh;padding-top:1.3vh}
+.hour{text-align:center;border-right:1px solid var(--line)}.hour:last-child{border:0}
+.hour small{display:block;color:var(--muted);font-size:.9em}
+.hour strong{display:block;margin-top:.6vh;font-size:clamp(16px,1.3vw,28px);font-weight:700;letter-spacing:-.01em}
+.hour strong i{font-style:normal;font-size:.85em;margin-right:.25em}
+/* ── Calendar ─────────────────────────────────────────────── */
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:1.2vw;flex:1;min-height:0}
+.month-grid{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;align-content:stretch;text-align:center;height:100%}
+.weekday{font-size:.9em;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.12em;position:relative;font-variant-numeric:tabular-nums}
+.day.other{color:var(--faint)}
+.day .num{width:2.1em;height:2.1em;display:grid;place-items:center;border-radius:50%}
+.day.today .num{background:var(--today-ring);box-shadow:inset 0 0 0 1.5px var(--edge);font-weight:700;color:var(--text)}
+:root[data-theme="light"] .day.today .num{color:#1e74c4}
+.dots{display:flex;gap:3px;height:5px;position:absolute;bottom:2%}.dot{width:5px;height:5px;border-radius:50%}
+.agenda{border-radius:16px;padding:1.4vh 1vw;background:var(--panel);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--highlight);display:flex;flex-direction:column;gap:.9vh;min-height:0;overflow:hidden}
+.agenda h3{margin:0 0 .4vh;font-size:1.08em;font-weight:700}
+.event{display:flex;align-items:center;gap:.8em;padding:.95vh .8vw;border-radius:10px;border:1px solid var(--line);border-left:4px solid;min-width:0;font-size:1em}
+.event b{font-weight:600;white-space:nowrap}.event span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* ── Exhibitions ──────────────────────────────────────────── */
+.rows{flex:1;display:flex;flex-direction:column;justify-content:space-around;min-height:0}
+.row{display:flex;align-items:center;gap:1vw;padding:.7vh 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.thumb{width:clamp(34px,5vh,60px);height:clamp(34px,5vh,60px);border-radius:9px;flex-shrink:0;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);background:linear-gradient(130deg,#a7b6cc 0 45%,#4c6182 45% 65%,#dbc8bd 65%)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.violet{background:linear-gradient(30deg,#453f72 0 40%,#aaa0d1 40% 64%,#d5c6d1 64%)}
+.thumb.peach{background:radial-gradient(circle at 70% 30%,#f4d4af 0 25%,transparent 26%),linear-gradient(125deg,#ba7c68,#5e626c)}
+.thumb.green{background:linear-gradient(60deg,#537d78 0 40%,#bbd3bb 40% 64%,#e1cdaa 64%)}
+.thumb.blue{background:linear-gradient(150deg,#1d3557 0 35%,#4f86c6 35% 60%,#a8d0f0 60%)}
+.row-copy{flex:1;min-width:0}
+.row-copy strong{display:block;font-size:1.12em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-copy small{display:block;color:var(--muted);font-size:.95em;margin-top:.35vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.until{color:var(--muted);white-space:nowrap;font-size:.98em;display:flex;align-items:center;gap:.45em}
+.pill{font-size:.88em;font-weight:700;padding:.28em .65em;border-radius:8px;white-space:nowrap}
+:root[data-theme="dark"] .pill.tone{background:var(--c);color:#fff}
+:root[data-theme="light"] .pill.tone{background:var(--cs);color:var(--c)}
+.pill.today{background:var(--green);color:#fff}
+/* ── Sports ───────────────────────────────────────────────── */
+.match{display:grid;grid-template-columns:minmax(7.6em,.6fr) minmax(0,1.2fr) auto auto auto minmax(0,1.25fr) auto;align-items:center;gap:.6vw;padding:.95vh 0;border-bottom:1px solid var(--line)}
+.match:last-child{border:0}
+.league{justify-self:start;font-size:.78em;font-weight:700;letter-spacing:.02em;padding:.35em .8em;border-radius:999px;border:1px solid var(--edge);background:var(--soft);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme="light"] .league{border-color:var(--line)}
+.team-name{font-size:1.1em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team-name.home{text-align:right}
+.versus{font-size:.85em;color:var(--muted)}
+.team{width:clamp(24px,1.9vw,40px);height:clamp(24px,1.9vw,40px);border-radius:50%;display:grid;place-items:center;font-size:.62em;font-weight:800;overflow:hidden;background:var(--soft)}
+.team img{width:100%;height:100%;object-fit:contain}
+.when{justify-self:end;color:var(--muted);white-space:nowrap;font-size:.98em;display:flex;align-items:center;gap:.4em;font-variant-numeric:tabular-nums}
+.match .note{grid-column:2/8;justify-self:end;color:var(--muted);font-size:.95em}
+/* ── Footer / Home / night ───────────────────────────────── */
+.footer{display:flex;justify-content:space-between;gap:15px;font-size:.72em;color:var(--faint);min-height:16px}
+.footer button{font-size:inherit;padding:0;color:var(--faint)}.error{color:var(--danger)!important}
+#home{flex:1;min-height:0;overflow:auto}
+.home-heading{display:flex;justify-content:space-between;align-items:center;margin:.5vh 0 2vh}
+.home-heading h1{font-size:2em;font-weight:700;margin:0 0 .4vh}
+.home-filters{display:flex;gap:10px}
+.home-filters select{border-radius:12px;padding:.6em .9em;border:1px solid var(--edge);background:var(--panel)}
+.devices{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6vw}
+.device{border-radius:22px;padding:2.4vh 1.4vw;min-height:28vh;display:flex;flex-direction:column}
+.device.on{background:linear-gradient(150deg,rgba(255,181,71,.28),var(--glass));border-color:rgba(255,181,71,.55)}
+.device-icon{width:2.8vw;height:2.8vw;min-width:40px;min-height:40px;border-radius:30%;display:grid;place-items:center;font-size:1.5em;background:var(--soft);margin-bottom:2vh}
+.device.on .device-icon{background:var(--accent);color:#fff}
+.device h3{font-size:1.25em;font-weight:700;margin:.6vh 0}
+.device .power{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:center;padding:1vh 1vw;border-radius:12px;background:var(--soft);font-weight:700;box-shadow:inset 0 1px 0 var(--highlight)}
+.device.on .power{background:var(--accent);color:#fff}
+.temp-controls{display:flex;justify-content:space-between;align-items:center;margin-top:1.4vh;font-size:1.3em;font-weight:700}
+.temp-controls button{width:2.2em;height:2.2em;border-radius:50%;background:var(--soft);box-shadow:inset 0 1px 0 var(--highlight)}
+.device-message{min-height:2.6em;font-size:.82em;color:var(--muted);margin-top:1vh;line-height:1.5}
+#homeNotice{padding:0 0 1.4vh;color:var(--muted);font-size:.9em}
+.eyebrow{font-size:.78em;letter-spacing:.14em;font-weight:700;color:var(--muted)}
+#demoNotice{position:fixed;bottom:1.2vh;left:50%;transform:translateX(-50%);font-size:11px;padding:.4em 1em;border-radius:999px;color:var(--muted)}
+body.night-mode{background:#000;color-scheme:dark;overflow:hidden}
+#nightScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+#nightClock{padding:20px;color:#303030;font-size:clamp(72px,11vw,210px);font-weight:250;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums;border-radius:12px;-webkit-tap-highlight-color:transparent}
+#nightClock:focus-visible{outline:1px solid #383838;outline-offset:8px}
+html.cursor-idle,html.cursor-idle *{cursor:none!important}
+/* ── Smaller screens (non-M7) ────────────────────────────── */
+@media(max-width:1099px),(max-height:640px){#root{height:auto;min-height:100vh;padding:20px}.grid{grid-template-columns:1fr;grid-template-rows:none}.card{min-height:360px}header{flex-direction:column;align-items:flex-start}.header-right{justify-content:flex-start}.devices{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.wx-top,.cal-layout{grid-template-columns:1fr}.devices{grid-template-columns:1fr}.match{grid-template-columns:auto 1fr auto auto auto 1fr}.when{grid-column:1/-1;justify-self:start}}
+</style>
+</head>
+<body>
+<main id="root">
+ <header>
+  <div class="clock-group">
+   <button class="clock-button" id="clockToggle" type="button" aria-label="야간 시계 모드로 전환" title="시계를 누르면 야간 모드로 전환합니다"><time id="clock">--:--</time><span id="seconds">--</span></button>
+   <div><div id="date">----. --. -- (-)</div><div class="summary glass" id="summaryBox"><span id="summaryIcon">🌤️</span><span id="summary">오늘의 날씨를 기다리는 중</span><i class="status-dot" id="statusDot"></i></div></div>
+  </div>
+  <div class="header-right">
+   <nav class="segmented glass" aria-label="화면 선택"><button id="dashTab" aria-pressed="true">DASHBOARD</button><button id="homeTab" aria-pressed="false">HOME</button></nav>
+   <div class="segmented glass" id="themeButtons" aria-label="테마"><button data-mode="auto" aria-pressed="true">AUTO</button><button data-mode="light" aria-pressed="false">LIGHT</button><button data-mode="dark" aria-pressed="false">DARK</button></div>
+   <span class="chip glass" id="calendarSync"><span class="mini-cal"><b id="miniCalDay">--</b></span><span id="calendarSyncText">APPLE CALENDAR · 미연동</span></span>
+   <span class="chip glass">SEOUL KST · M7 DASHBOARD</span>
+  </div>
+ </header>
+ <section class="grid" id="dashboard" aria-label="대시보드">
+  <article class="card glass"><div class="card-head"><span class="ico weather" id="wxIcon">⛅</span><h2>WEATHER · 서울 구로구</h2></div><div class="card-body" id="weather"><p class="empty">날씨 수집 대기 중<br>연결 후 자동으로 표시됩니다.</p></div></article>
+  <article class="card glass"><div class="card-head"><span class="ico cal"><b id="calIconDay">--</b></span><h2 id="calTitle">APPLE CALENDAR</h2></div><div class="card-body"><div class="cal-layout"><div class="month-grid" id="monthGrid"></div><div class="agenda"><h3>오늘 &amp; 다가오는 일정</h3><div id="eventList" style="display:flex;flex-direction:column;gap:.9vh;min-height:0"></div></div></div></div></article>
+  <article class="card glass"><div class="card-head"><span class="ico art">🏛️</span><h2>ART EXHIBITIONS · 최근 미술 전시</h2><span class="aside" id="exhibitBadge"></span></div><div class="card-body"><div class="rows" id="exhibitionRows"><p class="empty">전시 목록을 불러오는 중</p></div></div></article>
+  <article class="card glass"><div class="card-head"><span class="ico sport">🏆</span><h2>SPORTS SCHEDULE · 애플 캘린더 연동</h2><span class="aside">14일 · KST</span></div><div class="card-body"><div class="rows" id="sportsRows"></div></div></article>
+ </section>
+ <section id="home" hidden aria-label="홈 제어"><div class="home-heading"><div><h1>Make yourself at home.</h1><span class="eyebrow">SMARTTHINGS + XIAOMI HOME</span></div><div class="home-filters"><select id="roomFilter" aria-label="방 필터"><option value="">모든 방</option></select><select id="typeFilter" aria-label="유형 필터"><option value="">모든 유형</option></select></div></div><div id="homeNotice" role="status" aria-live="polite">기기 상태 대기 중</div><div class="devices" id="devices"></div></section>
+ <footer class="footer"><span id="dataStatus">캐시 확인 중</span><span><span id="wakeStatus">화면 유지 확인 중</span> · <button id="blurToggle" aria-pressed="false">유리 블러 OFF</button></span></footer>
+</main>
+<div id="demoNotice" class="glass" hidden>PUBLIC DEMO · 모든 데이터는 예시입니다 · 실제 기기는 제어되지 않습니다</div>
+<section id="nightScreen" hidden aria-label="야간 시계"><button id="nightClock" type="button" aria-label="야간 시계 · 누르면 대시보드로 돌아갑니다">--:--</button></section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#a797ee';
+const safeImage=p=>/^logos\/[a-z0-9_-]+\.(png|svg|jpg|jpeg|webp)$/i.test(p||'')?p:'';
+const pad=n=>String(n).padStart(2,'0');
+const hexA=(c,a)=>{c=safeColor(c);return `rgba(${parseInt(c.slice(1,3),16)},${parseInt(c.slice(3,5),16)},${parseInt(c.slice(5,7),16)},${a})`};
+const store={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const WD='일월화수목금토';
+function kstDate(ms=Date.now()){return new Date(ms+9*3600000)}
+function dayKey(d=new Date()){return new Date(d.getTime()+9*3600000).toISOString().slice(0,10)}
+function md(ms){const k=kstDate(ms);return `${pad(k.getUTCMonth()+1)}.${pad(k.getUTCDate())}`}
+function mdw(ms){return `${md(ms)} (${WD[kstDate(ms).getUTCDay()]})`}
+function hm(ms){const k=kstDate(ms);return pad(k.getUTCHours())+':'+pad(k.getUTCMinutes())}
+function timeText(s){const ms=Date.parse(s);return mdw(ms)+' '+hm(ms)}
+function ddayN(s){return Math.round((Date.parse(s.slice(0,10))-Date.parse(dayKey()))/86400000)}
+function wxIcon(code,hour){if(code==null||!Number.isFinite(+code))return '';const night=hour!=null&&(hour<6||hour>=19);code=+code;if(code===0)return night?'🌙':'☀️';if(code<=2)return night?'☁️':'🌤️';if(code===3)return '☁️';if(code===45||code===48)return '🌫️';if(code>=71&&code<=77||code===85||code===86)return '🌨️';if(code>=95)return '⛈️';if(code>=51)return '🌧️';return '☁️'}
+const DEMO_MODE=location.hostname.endsWith('.github.io')||new URLSearchParams(location.search).get('demo')==='1';
+$('demoNotice').hidden=!DEMO_MODE;
+const demoDevices=[
+ {deviceId:'demo-light',name:'거실 전등',room:'거실',type:'light',capabilities:['switch'],status:{switch:'on',temperature:24,unit:'C'}},
+ {deviceId:'demo-purifier',name:'공기청정기',room:'거실',type:'purifier',capabilities:['switch'],status:{switch:'on',temperature:24,unit:'C'}},
+ {deviceId:'demo-ac',name:'에어컨',room:'침실',type:'ac',capabilities:['switch','thermostatCoolingSetpoint'],temperature_min:18,temperature_max:30,status:{switch:'off',temperature:24,unit:'C'}},
+ {deviceId:'demo-fan',name:'Mi 스마트 스탠딩 선풍기 2',room:'서재',type:'fan',capabilities:['switch'],status:{switch:'off',temperature:24,unit:'C'}}
+];
+function makeDemoData(){const today=dayKey(),midnight=Date.parse(today+'T00:00:00+09:00'),at=(days,hour=10,min=0)=>new Date(midnight+days*86400000+hour*3600000+min*60000).toISOString();
+ const series=(days,off)=>Array.from({length:24},(_,h)=>({time:dayKey(new Date(midnight+days*86400000))+'T'+pad(h)+':00',temperature:Math.round((-1.5+3*Math.sin((h-9)*Math.PI/12)+off)*10)/10,rain:10,code:[1,3,2,3,1][Math.floor(h/5)]}));
+ const current=series(0,0),previous=series(-1,2),h=kstDate().getUTCHours();
+ const event=(title,days,hour,min,calendar,color,all_day=false)=>({title,start:at(days,all_day?0:hour,min),end:at(days+(all_day?1:0),all_day?0:hour+2,min),all_day,calendar,color});
+ return {version:1,updated_at:new Date().toISOString(),refresh_seconds:900,
+  weather:{temperature:current[h].temperature,feels:current[h].temperature-3,code:2,delta:Math.round((current[h].temperature-previous[h].temperature)*10)/10,rain:10,umbrella:false,today:current,yesterday:previous,forecast:current.filter(r=>[9,12,15,18,21].includes(+r.time.slice(11,13)))},
+  calendar:{synced:true,sources:[],events:[event('가족 저녁 식사 · 예시',0,18,30,'Personal','#f5a524'),event('맥미니 시스템 점검 · 예시',2,20,0,'Personal','#2f9be8'),event('홈파티 · 예시',4,19,0,'Personal','#a46bf5'),event('연휴 · 예시',5,0,0,'Personal','#9aa3b5',true),event('스터디 · 예시',9,10,0,'Personal','#2f9be8')]},
+  exhibitions:['빛의 층위','도시의 조각','느린 풍경','형태와 여백'].map((title,i)=>({title:title+' · 샘플 전시',museum:['샘플 현대미술관','샘플 시립미술관','샘플 사진미술관','샘플 디자인뮤지엄'][i],end:dayKey(new Date(midnight+[57,31,11,21][i]*86400000)),palette:['peach','blue','violet','green'][i],sample:true,image:''})),
+  sports:{synced:true,sources:[{name:'PREMIER LEAGUE',configured:true,ok:true},{name:'SERIE A',configured:true,ok:true},{name:'NBA',configured:true,ok:true},{name:'V-LEAGUE',configured:true,ok:true},{name:'KBO',configured:true,ok:true}],
+   events:[event('대한항공 vs 우리카드',0,23,30,'V-LEAGUE','#70bda3'),event('토트넘 vs 아스날',1,1,30,'PREMIER LEAGUE','#a797ee'),event('AC 밀란 vs 인터 밀란',1,4,45,'SERIE A','#5eade9'),event('골든스테이트 vs LA 레이커스',2,11,30,'NBA','#e99e65')]}}}
+function demoRequest(url,options){if(url==='/data.json')return makeDemoData();if(url==='/fetch_status.json')return {ok:true};if(url==='/exhibitions.json')return makeDemoData().exhibitions;if(url==='/api/home/devices')return {mock:true,devices:JSON.parse(JSON.stringify(demoDevices)),checked_at:Date.now()/1000};if(url==='/api/home/command'){const p=JSON.parse(options.body),d=demoDevices.find(x=>x.deviceId===p.deviceId);if(!d)throw Error('데모 기기 없음');if(p.capability==='switch'&&['on','off'].includes(p.command))d.status.switch=p.command;else if(d.capabilities.includes('thermostatCoolingSetpoint')&&p.command==='setCoolingSetpoint'&&Number.isFinite(p.arguments[0])&&p.arguments[0]>=18&&p.arguments[0]<=30)d.status.temperature=p.arguments[0];else throw Error('지원하지 않는 데모 명령');return {ok:true,mock:true,message:'데모 상태 변경 · 실제 기기는 제어되지 않습니다'}}throw Error('데모 경로 없음')}
+let theme=store.get('m7-theme','auto'), view='dashboard', data=null, fetchState=null, lastDay='', homeData=null, loadingHome=false, busy=new Set(), dataLoading=false;
+let nightMode=false,nightInitialized=false,clockTimer=null,nightChoice=null;
+try{nightChoice=JSON.parse(store.get('m7-night','null'))}catch(e){}
+function nightSchedule(now=Date.now()){const k=new Date(now+9*3600000),h=k.getUTCHours(),active=h>=22||h<6;const boundary=Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()+(h>=22?1:0),h>=22||h<6?6:22)-9*3600000;return {active,boundary}}
+function nightPreference(now=Date.now()){const schedule=nightSchedule(now);if(nightChoice&&typeof nightChoice.active==='boolean'&&nightChoice.until===schedule.boundary&&now<nightChoice.until)return nightChoice.active;return schedule.active}
+function setNightMode(active){if(nightInitialized&&nightMode===active)return;const wasInitialized=nightInitialized;nightInitialized=true;nightMode=active;document.body.classList.toggle('night-mode',active);$('root').hidden=active;$('nightScreen').hidden=!active;if(!active&&wasInitialized){lastDay='';setView('dashboard');loadData()}if(wasInitialized){const target=$(active?'nightClock':'clockToggle');if(document.activeElement&&document.activeElement!==document.body)target.focus({preventScroll:true})}}
+function toggleNight(){const now=Date.now();nightChoice={active:!nightMode,until:nightSchedule(now).boundary};store.set('m7-night',JSON.stringify(nightChoice));setNightMode(!nightMode);runClock()}
+$('clockToggle').onclick=toggleNight;$('nightClock').onclick=toggleNight;
+function runClock(){if(clockTimer!==null)clearTimeout(clockTimer);tick();const interval=nightMode?60000:1000;clockTimer=setTimeout(runClock,interval-Date.now()%interval+25)}
+if(!['auto','light','dark'].includes(theme))theme='auto';
+function applyTheme(){const h=kstDate().getUTCHours(),next=theme==='auto'?(h>=7&&h<19?'light':'dark'):theme;if(document.documentElement.dataset.theme!==next)document.documentElement.dataset.theme=next;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===theme)))}
+$('themeButtons').addEventListener('click',e=>{const mode=e.target.dataset.mode;if(mode){theme=mode;store.set('m7-theme',theme);applyTheme()}});
+function tick(){if(document.hidden)return;setNightMode(nightPreference());const n=kstDate(),text=pad(n.getUTCHours())+':'+pad(n.getUTCMinutes());if(nightMode){if($('nightClock').textContent!==text)$('nightClock').textContent=text;return}
+ if($('clock').textContent!==text)$('clock').textContent=text;$('seconds').textContent=pad(n.getUTCSeconds());
+ const day=dayKey();if(day!==lastDay){lastDay=day;$('date').textContent=`${n.getUTCFullYear()}. ${pad(n.getUTCMonth()+1)}. ${pad(n.getUTCDate())} (${WD[n.getUTCDay()]})`;$('miniCalDay').textContent=n.getUTCDate();$('calIconDay').textContent=n.getUTCDate();renderCalendar();renderSports();if(data)renderExhibitions(data.exhibitions)}
+ if(n.getUTCSeconds()===0){applyTheme();renderStatus()}}
+async function getJSON(url,options={},timeout=20000){if(DEMO_MODE)return demoRequest(url,options);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch('.'+url,{...options,signal:controller.signal,cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'연결 오류');return j}finally{clearTimeout(timer)}}
+function renderStatus(){
+ if(DEMO_MODE){$('dataStatus').textContent='PUBLIC DEMO · 샘플 데이터 · 실제 계정 미연결';$('calendarSyncText').textContent='APPLE CALENDAR SYNCED';$('statusDot').className='status-dot ok';return}
+ const stale=!data||Date.now()-Date.parse(data.updated_at)>Math.max(1800,(data.refresh_seconds||900)*2)*1000;const failed=fetchState&&fetchState.ok===false;
+ $('dataStatus').textContent=(data?'마지막 수집 '+timeText(data.updated_at):'첫 수집 대기')+(failed?' · '+(fetchState.stage||'')+' 수집 실패 · 이전 캐시 유지':stale?' · 갱신 대기 / 오래된 캐시':' · LOCAL CACHE');
+ $('dataStatus').classList.toggle('error',!!failed);$('statusDot').className='status-dot'+(!failed&&!stale&&data?' ok':'');$('statusDot').title=failed?'수집 일부 실패':stale?'오래된 캐시':'최신';
+ const synced=data&&data.calendar&&data.calendar.synced;$('calendarSyncText').textContent=synced?((failed||stale)?'APPLE CALENDAR · CACHED':'APPLE CALENDAR SYNCED'):'APPLE CALENDAR · 미연동'}
+async function loadData(){if(dataLoading)return;dataLoading=true;try{const results=await Promise.allSettled([getJSON('/data.json'),getJSON('/fetch_status.json')]);if(results[1].status==='fulfilled')fetchState=results[1].value;else fetchState={ok:false,stage:'연결'};if(results[0].status==='fulfilled'){const next=results[0].value;if(next.version===1&&next.weather&&next.calendar&&Array.isArray(next.exhibitions)){const changed=!data||next.updated_at!==data.updated_at;data=next;if(changed){renderWeather();renderCalendar();renderExhibitions(data.exhibitions);renderSports()}}}else if(data){fetchState={ok:false,stage:'연결'}}if(!data){try{renderExhibitions(await getJSON('/exhibitions.json'))}catch(e){$('exhibitionRows').innerHTML='<p class="empty">전시 목록 연결 대기</p>'}}renderStatus()}finally{dataLoading=false}}
+function renderWeather(){const w=data.weather;if(!w||!Array.isArray(w.today)||!w.today.length)return;
+ const hNow=kstDate().getUTCHours(),dec=v=>Math.abs(v).toFixed(Math.abs(v)%1?1:0),signed=(w.delta>0?'+':w.delta<0?'−':'±')+dec(w.delta),umb=w.umbrella?'우산 필요':'우산 불필요';
+ const icon=wxIcon(w.code,hNow)||'🌤️';$('summary').textContent=`어제보다 ${signed}°C · ${umb}`;$('summaryIcon').textContent=icon;$('wxIcon').textContent=icon;
+ const deltaWord=w.delta<0?`어제보다 ${dec(w.delta)}°C 낮음`:w.delta>0?`어제보다 ${dec(w.delta)}°C 높음`:'어제와 같은 기온';
+ const values=w.today.concat(w.yesterday).map(r=>r.temperature),lo=Math.floor(Math.min(...values)),hi=Math.ceil(Math.max(...values)),span=Math.max(1,hi-lo);
+ const P=(rows,i)=>[i/(rows.length-1)*100,8+(1-(rows[i].temperature-lo)/span)*84];
+ function curve(rows){let d='';rows.forEach((r,i)=>{const [x,y]=P(rows,i);if(!i){d=`M${x},${y}`;return}const [px,py]=P(rows,i-1),mx=(px+x)/2;d+=` C${mx},${py} ${mx},${y} ${x},${y}`});return d}
+ const [tx,ty]=P(w.today,Math.min(hNow,w.today.length-1)),[yx,yy]=P(w.yesterday,Math.min(hNow,w.yesterday.length-1));
+ const rain=Math.max(0,Math.min(100,Math.round(w.rain)));
+ $('weather').innerHTML=`<div class="wx-top"><div><div class="temperature">${Math.round(w.temperature)}°C</div><div class="wx-copy">${deltaWord} · 체감 ${Math.round(w.feels)}°C</div>
+ <div class="rain-box"><div>☂️ 강수확률 ${rain}% · ${umb}</div><div class="gauge"><span style="width:${Math.max(3,rain)}%"></span></div></div></div>
+ <div class="chart-wrap"><div class="chart-labels"><span>어제</span><span>오늘</span></div><div class="chart-box">
+ <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="어제와 오늘 24시간 기온 곡선"><defs><linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#4fb3ff"/><stop offset="1" stop-color="#ffb547"/></linearGradient></defs>
+ <line x1="${tx}" y1="0" x2="${tx}" y2="100" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+ <path d="${curve(w.yesterday)}" stroke="var(--faint)" stroke-width="1.6" stroke-dasharray="4 4" fill="none" vector-effect="non-scaling-stroke"/>
+ <path d="${curve(w.today)}" stroke="url(#tg)" stroke-width="3" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+ <span class="pt y" style="left:${yx}%;top:${yy}%" title="어제 같은 시각"></span><span class="pt t" style="left:${tx}%;top:${ty}%" title="지금"></span></div>
+ <div class="chart-labels"><span>최저 ${lo}°C</span><span>최고 ${hi}°C</span></div></div></div>
+ <div class="hourly">${w.forecast.map(r=>{const hh=+r.time.slice(11,13);return `<div class="hour"><small>${esc(r.time.slice(11,16))}</small><strong><i>${wxIcon(r.code,hh)}</i>${Math.round(r.temperature)}°C</strong></div>`}).join('')}</div>`}
+function renderCalendar(){const now=kstDate(),year=now.getUTCFullYear(),month=now.getUTCMonth(),today=dayKey(),events=data&&data.calendar?data.calendar.events:[];
+ $('calTitle').textContent=`APPLE CALENDAR · ${year}년 ${month+1}월`;
+ const first=new Date(Date.UTC(year,month,1)).getUTCDay(),count=new Date(Date.UTC(year,month+1,0)).getUTCDate(),cells=Math.ceil((first+count)/7)*7;
+ let html=WD.split('').map(s=>`<div class="weekday">${s}</div>`).join('');
+ for(let i=0;i<cells;i++){const d=new Date(Date.UTC(year,month,1-first+i)),key=d.toISOString().slice(0,10),other=d.getUTCMonth()!==month;
+  const start=Date.parse(key+'T00:00:00+09:00'),end=start+86400000;const marks=other?[]:events.filter(e=>Date.parse(e.start)<end&&Math.max(Date.parse(e.end),Date.parse(e.start)+1)>start).slice(0,3);
+  html+=`<div class="day${other?' other':''}${key===today?' today':''}"${key===today?' aria-current="date"':''}><span class="num">${d.getUTCDate()}</span><span class="dots">${marks.map(e=>`<i class="dot" style="background:${safeColor(e.color)}"></i>`).join('')}</span></div>`}
+ $('monthGrid').innerHTML=html;
+ const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
+ $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?md(ms)+' (오늘)':mdw(ms);
+  return `<div class="event" style="border-left-color:${c};background:${hexA(c,.13)}"><b style="color:${c}">${esc(label)}</b><span title="${esc(e.title)}">${e.all_day?'':esc(hm(ms))+'&nbsp; '}${esc(e.title)}</span></div>`}).join('')
+  :`<p class="empty">${data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':'캘린더를 연결해 보세요.'}</p>`}
+const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
+function renderExhibitions(rows=[]){$('exhibitBadge').textContent=rows.some(r=>r.sample)?'SAMPLE':'';
+ $('exhibitionRows').innerHTML=rows.slice(0,4).map(r=>{const pal=TONES[r.palette]?r.palette:'blue',c=TONES[pal],n=ddayN(r.end);
+  return `<div class="row"><div class="thumb ${pal}">${safeImage(r.image)?`<img src="${safeImage(r.image)}" alt="">`:''}</div><div class="row-copy"><strong title="${esc(r.title)}">${esc(r.title)}</strong><small>${esc(r.museum)}</small></div><span class="until">~${esc(r.end.slice(5).replace('-','.'))} · <span class="pill tone" style="--c:${c};--cs:${hexA(c,.15)}">${n<0?'종료':n===0?'D-DAY':'D-'+n}</span></span></div>`}).join('')||'<p class="empty">표시할 전시가 없습니다.</p>';
+ $('exhibitionRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.remove(),{once:true}))}
+// Exact feed team names → trusted local filenames in logos/. Extend aliases as needed.
+const TEAM_LOGOS={
+ 'Tottenham Hotspur':{file:'tottenham.svg',color:'#8b9fce',initials:'TOT'},'토트넘':{file:'tottenham.svg',color:'#8b9fce',initials:'TOT'},
+ 'Arsenal':{file:'arsenal.png',color:'#dd6571',initials:'ARS'},'아스날':{file:'arsenal.png',color:'#dd6571',initials:'ARS'},
+ 'Los Angeles Lakers':{file:'lakers.svg',color:'#be9ae2',initials:'LAL'},'LA 레이커스':{file:'lakers.svg',color:'#be9ae2',initials:'LAL'},
+ '골든스테이트':{file:'warriors.svg',color:'#f2c14e',initials:'GSW'},'AC 밀란':{file:'ac-milan.png',color:'#e0484f',initials:'ACM'},'인터 밀란':{file:'inter.png',color:'#3b82f6',initials:'INT'},
+ '대한항공':{file:'jumbos.png',color:'#4f9be8',initials:'KAL'},'우리카드':{file:'wooricard.png',color:'#38bdf8',initials:'WRC'}
+};
+function logo(team){const entry=TEAM_LOGOS[team]||{},color=safeColor(entry.color||'#879cbf'),initials=entry.initials||team.split(/\s+/).map(s=>Array.from(s)[0]).join('').slice(0,3)||'?';return `<span class="team" style="color:${color};box-shadow:inset 0 0 0 1.5px ${hexA(color,.6)}" title="${esc(team)}">${entry.file&&safeImage('logos/'+entry.file)?`<img src="logos/${esc(entry.file)}" alt="${esc(initials)}" data-initials="${esc(initials)}">`:esc(initials)}</span>`}
+// Feed titles often carry emoji prefixes and [competition] suffixes: strip them for display.
+function cleanTitle(t){return String(t).replace(/^[^\p{L}\p{N}]+/u,'').replace(/\s*[\[(][^\])]*[\])]\s*$/,'').trim()||String(t)}
+function renderSports(){const sports=data&&data.sports,now=Date.now(),end=now+14*86400000;
+ const events=sports?sports.events.filter(e=>Date.parse(e.start)>=now&&Date.parse(e.start)<end).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)).slice(0,5):[];
+ let html=events.map(e=>{const clean=cleanTitle(e.title),teams=/FORMULA|F1|MOTO|GOLF|TENNIS/i.test(e.calendar)?[clean]:clean.split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/i).slice(0,2),ms=Date.parse(e.start),n=ddayN(dayKey(new Date(ms)));
+  const mid=teams.length>1?`<span class="team-name home" title="${esc(teams[0])}">${esc(teams[0])}</span>${logo(teams[0])}<span class="versus">vs</span>${logo(teams[1])}<span class="team-name" title="${esc(teams[1])}">${esc(teams[1])}</span>`:`<span class="team-name" style="grid-column:2/7" title="${esc(e.title)}">${esc(clean)}</span>`;
+  return `<div class="match"><span class="league" title="${esc(e.calendar)}">${esc(e.calendar)}</span>${mid}<span class="when">${esc(mdw(ms))} ${esc(hm(ms))} · ${n<=0?'<span class="pill today">오늘</span>':'D-'+n}</span></div>`}).join('');
+ if(sports){const quiet=sports.sources.filter(s=>!events.some(e=>e.calendar===s.name));
+  html+=quiet.slice(0,Math.max(0,5-events.length)).map(s=>`<div class="match"><span class="league">${esc(s.name)}</span><span class="note">${s.ok===false?'수집 오류 · 이전 일정 유지':s.configured?'비시즌 안내 · 14일 내 경기 없음':'캘린더 미연동'}</span></div>`).join('')}
+ $('sportsRows').innerHTML=html||'<p class="empty">다음 경기를 기다리는 시간.<br><span class="tiny">연결된 스포츠 캘린더의 14일 이내 경기를 표시합니다.</span></p>';
+ $('sportsRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.replaceWith(document.createTextNode(img.dataset.initials)),{once:true}))}
+function setView(next){view=next;$('dashboard').hidden=next!=='dashboard';$('home').hidden=next!=='home';$('dashTab').setAttribute('aria-pressed',String(next==='dashboard'));$('homeTab').setAttribute('aria-pressed',String(next==='home'));if(next==='home')loadHome()}
+$('dashTab').onclick=()=>setView('dashboard');$('homeTab').onclick=()=>setView('home');
+const types={light:'전등',purifier:'공기청정기',ac:'에어컨',fan:'선풍기'},icons={light:'💡',purifier:'🌀',ac:'❄️',fan:'🪭'};
+function filters(){for(const [id,key,label] of [['roomFilter','room','모든 방'],['typeFilter','type','모든 유형']]){const sel=$(id),old=sel.value;const values=[...new Set(homeData.devices.map(d=>d[key]||'기타'))];sel.innerHTML=`<option value="">${label}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(types[v]||v)}</option>`).join('');sel.value=values.includes(old)?old:''}}
+async function loadHome(){if(loadingHome||busy.size)return;loadingHome=true;try{homeData=await getJSON('/api/home/devices',{},90000);filters();renderHome();$('homeNotice').textContent=homeData.mock?'MOCK MODE · 연동 전 체험용 상태입니다. 실제 기기는 제어되지 않습니다.':'SmartThings 연결 · 상태는 25초 간격으로 확인합니다.';$('homeNotice').classList.remove('error')}catch(e){$('homeNotice').textContent=e.message+' · 기존 상태 유지';$('homeNotice').classList.add('error');if(homeData){homeData.devices.forEach(d=>{d.stale=true;d.error='상태 연결 실패'});renderHome()}}finally{loadingHome=false}}
+function renderHome(){if(!homeData)return;const rows=homeData.devices.filter(d=>(!$('roomFilter').value||(d.room||'기타')===$('roomFilter').value)&&(!$('typeFilter').value||(d.type||'기타')===$('typeFilter').value));$('devices').innerHTML=rows.map(d=>{const s=d.status||{},on=s.switch==='on',pending=busy.has(d.deviceId),caps=d.capabilities||[],canPower=caps.includes('switch')&&['on','off'].includes(s.switch),canTemp=caps.includes('thermostatCoolingSetpoint')&&Number.isFinite(s.temperature)&&s.unit==='C',disabled=pending||d.stale;return `<article class="device glass ${on?'on':''}" aria-busy="${pending}"><div class="device-icon">${icons[d.type]||'◌'}</div><div class="eyebrow">${esc(d.room||'기타')}</div><h3>${esc(d.name)}</h3><div class="tiny">${esc(types[d.type]||d.type||'기기')}${homeData.mock?' · MOCK':''}</div>${caps.includes('thermostatCoolingSetpoint')?`<div class="temp-controls"><button aria-label="설정온도 낮추기" data-device="${esc(d.deviceId)}" data-action="minus" ${disabled||!canTemp||s.temperature<=(d.temperature_min||18)?'disabled':''}>−</button><span>${canTemp?s.temperature+'°C':'—'}</span><button aria-label="설정온도 높이기" data-device="${esc(d.deviceId)}" data-action="plus" ${disabled||!canTemp||s.temperature>=(d.temperature_max||30)?'disabled':''}>+</button></div>`:''}<div class="device-message ${d.error?'error':''}">${esc(d.error||(!canPower?'SmartThings capability 매핑 확인':on?'켜져 있음':'꺼져 있음'))}</div><button class="power" data-device="${esc(d.deviceId)}" data-action="power" aria-pressed="${on}" ${disabled||!canPower?'disabled':''}><span>${pending?'요청 중…':on?'ON':'OFF'}</span><span>${canPower?'⏻':'상태 확인 필요'}</span></button></article>`}).join('')||'<p class="empty">등록된 기기가 없습니다.</p>'}
+$('roomFilter').onchange=renderHome;$('typeFilter').onchange=renderHome;
+$('devices').addEventListener('click',async e=>{const b=e.target.closest('button[data-device]');if(!b||b.disabled||busy.size||loadingHome)return;const d=homeData.devices.find(x=>x.deviceId===b.dataset.device),action=b.dataset.action,payload={deviceId:d.deviceId,capability:action==='power'?'switch':'thermostatCoolingSetpoint',command:action==='power'?(d.status.switch==='on'?'off':'on'):'setCoolingSetpoint',arguments:action==='power'?[]:[d.status.temperature+(action==='plus'?1:-1)]};busy.add(d.deviceId);renderHome();try{const result=await getJSON('/api/home/command',{method:'POST',headers:{'Content-Type':'application/json','X-M7-Request':'1'},body:JSON.stringify(payload)});$('homeNotice').textContent=result.message;$('homeNotice').classList.remove('error');busy.delete(d.deviceId);await loadHome()}catch(error){$('homeNotice').textContent=error.message+' · 상태를 다시 확인한 후 재시도하세요';$('homeNotice').classList.add('error');d.stale=true;d.error='요청 결과 확인 필요';busy.delete(d.deviceId);renderHome()}finally{busy.delete(d.deviceId)}});
+let wake=null;async function requestWake(){if(document.visibilityState!=='visible')return;if(!('wakeLock' in navigator)){$('wakeStatus').textContent='Wake Lock 미지원 · caffeinate 사용';return}if(wake&&!wake.released)return;try{wake=await navigator.wakeLock.request('screen');$('wakeStatus').textContent='화면 유지 ON';wake.addEventListener('release',()=>{$('wakeStatus').textContent='화면 유지 해제 · caffeinate 병행'})}catch(e){$('wakeStatus').textContent='화면 유지 요청 불가 · caffeinate 사용'}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){requestWake();runClock();if(!nightMode){loadData();if(view==='home')loadHome()}}});
+document.addEventListener('pointerdown',()=>{if(!wake||wake.released)requestWake()});
+// Cursor idle control: one pending timer, with no continuous polling.
+const CURSOR_IDLE_MS=60000;let lastMouseMove=Date.now(),cursorTimer=null;
+function checkCursorIdle(){if(cursorTimer!==null)clearTimeout(cursorTimer);cursorTimer=null;const remaining=CURSOR_IDLE_MS-(Date.now()-lastMouseMove);document.documentElement.classList.toggle('cursor-idle',remaining<=0);if(remaining>0)cursorTimer=setTimeout(checkCursorIdle,remaining)}
+document.addEventListener('mousemove',()=>{lastMouseMove=Date.now();document.documentElement.classList.remove('cursor-idle');if(cursorTimer===null)cursorTimer=setTimeout(checkCursorIdle,CURSOR_IDLE_MS)},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCursorIdle()});checkCursorIdle();
+// Burn-in: shift the root by 1–2px every 5 minutes (no animation).
+let shift=0;const offsets=[[0,0],[1,1],[-1,1],[-1,-1],[1,-1],[0,2],[2,0],[0,-2],[-2,0]];setInterval(()=>{shift=(shift+1)%offsets.length;const [x,y]=offsets[shift];$('root').style.transform=`translate(${x}px,${y}px)`;$('nightClock').style.transform=`translate(${x}px,${y}px)`},300000);
+function setBlur(on){document.body.classList.toggle('blur',on);$('blurToggle').textContent='유리 블러 '+(on?'ON':'OFF');$('blurToggle').setAttribute('aria-pressed',String(on));store.set('m7-blur',on?'1':'0')}$('blurToggle').onclick=()=>setBlur(!document.body.classList.contains('blur'));setBlur(store.get('m7-blur','0')==='1');
+applyTheme();runClock();requestWake();if(!nightMode)loadData();setInterval(()=>{if(!document.hidden&&!nightMode)loadData()},60000);setInterval(()=>{if(view==='home'&&!document.hidden&&!nightMode)loadHome()},25000);
+setInterval(()=>{if(!document.hidden&&!nightMode&&data){renderSports();renderCalendar()}},300000);
+</script>
+</body></html>

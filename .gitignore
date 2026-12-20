@@ -1,0 +1,8 @@
+config.json
+data.json
+fetch_status.json
+*.log
+*.tmp
+.run/
+__pycache__/
+.DS_Store

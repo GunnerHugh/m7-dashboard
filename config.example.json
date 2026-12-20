@@ -1,0 +1,26 @@
+{
+  "latitude": 37.4954,
+  "longitude": 126.8874,
+  "refresh_seconds": 900,
+  "request_timeout": 12,
+  "calendar_timezone": "Asia/Seoul",
+  "personal_calendars": [
+    {"name": "Personal", "url": "", "color": "#a797ee"}
+  ],
+  "sports_calendars": [
+    {"name": "PREMIER LEAGUE", "url": "", "color": "#a797ee"},
+    {"name": "SERIE A", "url": "", "color": "#5eade9"},
+    {"name": "NBA", "url": "", "color": "#e99e65"},
+    {"name": "V-LEAGUE", "url": "", "color": "#70bda3"},
+    {"name": "KBO", "url": "", "color": "#e3829c"}
+  ],
+  "smartthings_token": "",
+  "home_cache_seconds": 25,
+  "home_devices": [
+    {"deviceId": "demo-light", "name": "거실 전등", "room": "거실", "type": "light", "component": "main", "capabilities": ["switch"]},
+    {"deviceId": "demo-purifier", "name": "공기청정기", "room": "거실", "type": "purifier", "component": "main", "capabilities": ["switch"]},
+    {"deviceId": "demo-ac", "name": "에어컨", "room": "침실", "type": "ac", "component": "main", "capabilities": ["switch", "thermostatCoolingSetpoint"], "temperature_min": 18, "temperature_max": 30},
+    {"deviceId": "demo-fan", "name": "Mi 스마트 스탠딩 선풍기 2", "room": "서재", "type": "fan", "component": "main", "capabilities": ["switch"]}
+  ],
+  "server": {"host": "127.0.0.1", "port": 8000, "allowed_hosts": []}
+}

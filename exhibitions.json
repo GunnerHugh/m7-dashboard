@@ -1,0 +1,6 @@
+[
+  {"title":"빛의 층위 · 샘플 전시", "museum":"샘플 현대미술관", "end":"2027-02-28", "palette":"violet", "image":"", "sample":true},
+  {"title":"도시의 조각 · 샘플 전시", "museum":"샘플 시립미술관", "end":"2027-03-14", "palette":"blue", "image":"", "sample":true},
+  {"title":"느린 풍경 · 샘플 전시", "museum":"샘플 사진미술관", "end":"2027-04-18", "palette":"peach", "image":"", "sample":true},
+  {"title":"형태와 여백 · 샘플 전시", "museum":"샘플 디자인뮤지엄", "end":"2027-05-30", "palette":"green", "image":"", "sample":true}
+]
