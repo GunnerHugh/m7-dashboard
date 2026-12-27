@@ -285,19 +285,20 @@ async function unlockCalendar(pw){const cal=data&&data.calendar,blob=cal&&cal.lo
  catch(e){if(saved){const old=cachedEvents();if(old&&data&&data.calendar===cal){applyEvents(cal,old);renderCalendar();renderStatus();return true}}throw e}}
 function demoRequest(url,options){if(url==='/data.json')return makeDemoData();if(url==='/fetch_status.json')return {ok:true};if(url==='/exhibitions.json')return makeDemoData().exhibitions;throw Error('데모 경로 없음')}
 let teamLogos={};
-let theme=store.get('m7-theme','auto'), data=null, fetchState=null, lastDay='', dataLoading=false;
+let theme=store.get('m7-theme','auto'), data=null, fetchState=null, lastDay='', lastMinute='', dataLoading=false;
+const NIGHT_PEEK_MS=5*60000;
 let nightMode=false,nightInitialized=false,clockTimer=null,nightChoice=null;
 try{nightChoice=JSON.parse(store.get('m7-night','null'))}catch(e){}
 function nightSchedule(now=Date.now()){const k=new Date(now+9*3600000),h=k.getUTCHours(),active=h>=22||h<6;const boundary=Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()+(h>=22?1:0),h>=22||h<6?6:22)-9*3600000;return {active,boundary}}
-function nightPreference(now=Date.now()){const schedule=nightSchedule(now);if(nightChoice&&typeof nightChoice.active==='boolean'&&nightChoice.until===schedule.boundary&&now<nightChoice.until)return nightChoice.active;return schedule.active}
-function setNightMode(active){if(nightInitialized&&nightMode===active)return;const wasInitialized=nightInitialized;nightInitialized=true;nightMode=active;document.body.classList.toggle('night-mode',active);$('root').hidden=active;$('nightScreen').hidden=!active;if(!active&&wasInitialized){lastDay='';loadData()}if(wasInitialized){const target=$(active?'nightClock':'clockToggle');if(document.activeElement&&document.activeElement!==document.body)target.focus({preventScroll:true})}}
-function toggleNight(){const now=Date.now();nightChoice={active:!nightMode,until:nightSchedule(now).boundary};store.set('m7-night',JSON.stringify(nightChoice));setNightMode(!nightMode);runClock()}
+function nightPreference(now=Date.now()){const schedule=nightSchedule(now);if(nightChoice&&typeof nightChoice.active==='boolean'&&nightChoice.until<=(schedule.active&&!nightChoice.active?Math.min(schedule.boundary,now+NIGHT_PEEK_MS):schedule.boundary)&&now<nightChoice.until)return nightChoice.active;return schedule.active}
+function setNightMode(active){if(nightInitialized&&nightMode===active)return;const wasInitialized=nightInitialized;nightInitialized=true;nightMode=active;document.body.classList.toggle('night-mode',active);$('root').hidden=active;$('nightScreen').hidden=!active;if(active)clearInterval(exTimer);if(!active&&wasInitialized){lastDay='';lastMinute='';loadData()}if(wasInitialized){const target=$(active?'nightClock':'clockToggle');if(document.activeElement&&document.activeElement!==document.body)target.focus({preventScroll:true})}}
+function toggleNight(){const now=Date.now();const s=nightSchedule(now);nightChoice={active:!nightMode,until:s.active&&nightMode?Math.min(s.boundary,now+NIGHT_PEEK_MS):s.boundary};store.set('m7-night',JSON.stringify(nightChoice));setNightMode(!nightMode);runClock()}
 $('clockToggle').onclick=toggleNight;$('nightClock').onclick=toggleNight;
 function runClock(){if(clockTimer!==null)clearTimeout(clockTimer);tick();const interval=nightMode?60000:1000;clockTimer=setTimeout(runClock,interval-Date.now()%interval+25)}
 if(!['auto','light','dark'].includes(theme))theme='auto';
-// AUTO: follow the system light/dark setting; if the browser can't report one, use Seoul sunrise/sunset.
-const SYS_DARK=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null,SYS_LIGHT=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
-function systemTheme(){return SYS_DARK&&SYS_DARK.matches?'dark':SYS_LIGHT&&SYS_LIGHT.matches?'light':null}
+// AUTO: light from sunrise to sunset in Seoul, dark otherwise; recalculated for each day. The system setting is not used.
+// Once, drop a Light/Dark choice saved before this rule existed, so every screen starts on AUTO.
+if(store.get('m7-theme-rule','')!=='sun'){theme='auto';store.set('m7-theme',theme);store.set('m7-theme-rule','sun')}
 // Sunrise equation (NOAA-style, ±1–2 min) for Seoul City Hall 37.5665°N 126.978°E; returns epoch ms.
 function seoulSun(key){const rad=Math.PI/180,lat=37.5665,lon=126.978,[y,m,d]=key.split('-').map(Number);
  const n=Math.round(Date.UTC(y,m-1,d,12)/86400000+2440587.5-2451545+0.0008),J=n-lon/360,M=(357.5291+0.98560028*J)%360;
@@ -305,15 +306,14 @@ function seoulSun(key){const rad=Math.PI/180,lat=37.5665,lon=126.978,[y,m,d]=key
  const transit=2451545+J+0.0053*Math.sin(M*rad)-0.0069*Math.sin(2*L*rad),dec=Math.asin(Math.sin(L*rad)*Math.sin(23.4397*rad));
  const w=Math.acos((Math.sin(-0.833*rad)-Math.sin(lat*rad)*Math.sin(dec))/(Math.cos(lat*rad)*Math.cos(dec)))/rad,ms=j=>(j-2440587.5)*86400000;
  return {rise:ms(transit-w/360),set:ms(transit+w/360)}}
-function applyTheme(){let next=theme,why='';if(theme==='auto'){const sys=systemTheme();if(sys){next=sys;why='시스템 설정을 따름'}else{const t=seoulSun(dayKey()),now=Date.now();next=now>=t.rise&&now<t.set?'light':'dark';why=`서울 일출 ${hm(t.rise)} · 일몰 ${hm(t.set)} 기준`}}
+function applyTheme(){let next=theme,why='';if(theme==='auto'){const t=seoulSun(dayKey()),now=Date.now();next=now>=t.rise&&now<t.set?'light':'dark';why=`오늘 서울 일출 ${hm(t.rise)} · 일몰 ${hm(t.set)} 기준`}
  if(document.documentElement.dataset.theme!==next)document.documentElement.dataset.theme=next;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===theme)));
- const auto=document.querySelector('[data-mode="auto"]');if(auto)auto.title=theme==='auto'?'AUTO · '+why:'AUTO: 시스템 설정, 없으면 서울 일출·일몰'}
-for(const q of [SYS_DARK,SYS_LIGHT])if(q){if(q.addEventListener)q.addEventListener('change',()=>applyTheme());else if(q.addListener)q.addListener(()=>applyTheme())}
+ const auto=document.querySelector('[data-mode="auto"]');if(auto)auto.title=theme==='auto'?'AUTO · '+why:'AUTO: 매일 서울 일출·일몰 기준'}
 $('themeButtons').addEventListener('click',e=>{const mode=e.target.dataset.mode;if(mode){theme=mode;store.set('m7-theme',theme);applyTheme()}});
 function tick(){if(document.hidden)return;setNightMode(nightPreference());const n=kstDate(),text=pad(n.getUTCHours())+':'+pad(n.getUTCMinutes());if(nightMode){if($('nightClock').textContent!==text)$('nightClock').textContent=text;return}
  if($('clock').textContent!==text)$('clock').textContent=text;$('seconds').textContent=pad(n.getUTCSeconds());
  const day=dayKey();if(day!==lastDay){lastDay=day;$('date').textContent=`${n.getUTCFullYear()}. ${pad(n.getUTCMonth()+1)}. ${pad(n.getUTCDate())} (${WD[n.getUTCDay()]})`;renderCalendar();renderSports();if(data)renderExhibitions(data.exhibitions)}
- if(n.getUTCSeconds()===0){applyTheme();renderStatus()}}
+ if(text!==lastMinute){lastMinute=text;applyTheme();renderStatus()}}
 async function getJSON(url,options={},timeout=20000){if(DEMO_MODE||(PUBLIC_MODE&&url.startsWith('/api/')))return demoRequest(url,options);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);try{const r=await fetch('.'+url,{...options,signal:controller.signal,cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'연결 오류');return j}finally{clearTimeout(timer)}}
 function renderStatus(){
  if(DEMO_MODE){$('dataStatus').textContent='공개 데모 · 샘플 데이터';$('calendarSyncText').textContent='캘린더 동기화됨';$('statusDot').className='status-dot ok';return}
@@ -438,7 +438,7 @@ function spTurn(step){spPage+=step;renderSports()}
 function renderSports(){const sports=data&&data.sports,now=Date.now(),end=now+14*86400000;
  const seen=new Set(),events=sports?sports.events.filter(e=>Date.parse(e.start)>=now&&Date.parse(e.start)<end).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)).filter(e=>{const k=e.start+'|'+cleanTitle(e.title).toLowerCase().split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/).slice(0,2).map(x=>x.replace(/\b(fc|cf|afc)\b/g,'').trim()).sort().join('/');if(seen.has(k))return false;seen.add(k);return true}).slice(0,SP_PER*6):[];
  const pages=Math.max(1,Math.ceil(events.length/SP_PER));spPage=((spPage%pages)+pages)%pages;$('spPager').hidden=pages<2;$('spPageNo').textContent=`${spPage+1} / ${pages}`;
- clearTimeout(spTimer);if(pages>1)spTimer=setTimeout(()=>{if(!nightMode&&!document.hidden)spPage++;renderSports()},12000);
+ clearTimeout(spTimer);if(pages>1&&!nightMode)spTimer=setTimeout(()=>{if(nightMode)return;if(!document.hidden)spPage++;renderSports()},12000);
  let html=events.slice(spPage*SP_PER,spPage*SP_PER+SP_PER).map(e=>{const clean=cleanTitle(e.title),teams=/FORMULA|F1|MOTO|GOLF|TENNIS/i.test(e.calendar)?[clean]:clean.split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/i).slice(0,2),ms=Date.parse(e.start),n=ddayN(dayKey(new Date(ms)));
   const mid=teams.length>1?`<span class="team-name home" title="${esc(teams[0])}">${esc(teams[0])}</span>${logo(teams[0])}<span class="versus">vs</span>${logo(teams[1])}<span class="team-name" title="${esc(teams[1])}">${esc(teams[1])}</span>`:`<span class="team-name" style="grid-column:2/7" title="${esc(e.title)}">${esc(clean)}</span>`;
   const lg=e.league||e.calendar;return `<div class="match"><span class="league" title="${esc(lg)} · ${esc(e.calendar)}">${esc(lg)}</span>${mid}<span class="when"><b>${esc(hm(ms))}</b>${n<=0?'<span class="now">오늘</span>':esc(mdw(ms))+' · D-'+n}</span></div>`}).join('');
