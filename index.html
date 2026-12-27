@@ -49,7 +49,7 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:2vw}
 .card{display:flex;flex-direction:column;min-height:0;border-top:2px solid var(--rule)}
 .card.field{border-top:0;background:var(--field);color:var(--field-ink);border-radius:4px;padding:0 1.4vw}
 .card-head{display:flex;align-items:baseline;gap:.9vw;padding:1.3vh 0 1.1vh;flex-shrink:0}
-.card-head h2{margin:0;font-size:clamp(17px,1.45vw,32px);font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-head h2{margin:0;font-size:clamp(18px,1.6vw,38px);font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-head .aside{margin-left:auto;font-size:.96em;color:var(--muted);white-space:nowrap}
 .field .card-head .aside,.field .head-btn{color:var(--field-muted)}
 .head-btn{margin-left:auto;font-size:.96em;color:var(--muted);white-space:nowrap;min-width:48px;min-height:48px;margin-top:-14px;margin-bottom:-14px;text-align:right}
@@ -101,7 +101,7 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:2vw}
 .agenda h3{margin:.2vh 0 .4vh;font-size:var(--l2);font-weight:500;color:var(--muted)}
 /* Lists (exhibitions, fixtures, agenda). Apple HIG: succinct rows, large-screen type sizes, 4.5:1 contrast.
    Material 3: leading visual, label over supporting text, trailing details, inset dividers, 48px targets. */
-:root{--l1:clamp(16px,1.25vw,30px);--l2:clamp(14px,1vw,24px);--lead:clamp(56px,4.9vw,116px)}
+:root{--l1:clamp(17px,1.41vw,34px);--l2:clamp(14px,1.2vw,29px);--lead:clamp(56px,4.9vw,116px)}
 .rows,.agenda-list{flex:1;display:flex;flex-direction:column;min-height:0}
 .li{flex:1 1 0;min-height:0;max-height:10.4vh;display:flex;position:relative}
 .li+.li::before{content:"";position:absolute;top:0;right:0;left:calc(var(--lead) + 1vw);border-top:1px solid var(--line)}
@@ -407,8 +407,11 @@ const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
 const EX_PER=4,EX_HOSTS=/^https:\/\/(culture\.seoul\.go\.kr|www\.mmca\.go\.kr|www\.museum\.go\.kr|www\.leeumhoam\.org|sehwamuseum\.org|www\.kukjegallery\.com|www\.centrepompidou-hanwha\.kr|image-apma\.amorepacific\.com|www\.p-city\.com|cdn\.imweb\.me)\/[\w./?=&%:~+-]+$/;
 let exRows=[],exPage=0,exTimer=null;
 function exImg(r){const src=safeImage(r.image)||(PUBLIC_MODE&&EX_HOSTS.test(r.image_url||'')?r.image_url:'');return src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" loading="lazy">`:''}
-// Split a list into pages whose sizes differ by at most one (16 at 5 per page → 4·4·4·4, never 5·5·5·1).
+// Split a list into pages whose sizes differ by at most one (9 at 4 per page → 3·3·3, never 4·4·1).
 function evenPages(list,per){const n=Math.max(1,Math.ceil(list.length/per)),base=Math.floor(list.length/n),extra=list.length%n;let at=0;return Array.from({length:n},(_,i)=>list.slice(at,at+=base+(i<extra?1:0)))}
+// A label slightly too long for its row shrinks to fit, but never below the supporting text size; past that it gets an ellipsis.
+function fitLabels(id){const all=[...$(id).querySelectorAll('.row-copy strong')].map(e=>[e,e.scrollWidth,e.clientWidth]).filter(([,need,room])=>room&&need>room);
+ for(const [e,need,room] of all){const min=parseFloat(getComputedStyle(e.nextElementSibling||e).fontSize),size=parseFloat(getComputedStyle(e).fontSize);e.style.fontSize=Math.max(min,Math.floor(size*room/need*10)/10-.2)+'px'}}
 // Hold the page while someone is pointing at or tabbing through a list; a parked cursor lets go after 60 s.
 let lastInput=0;['mousemove','keydown','pointerdown'].forEach(t=>document.addEventListener(t,()=>{lastInput=Date.now()},{passive:true}));
 function listBusy(id){const box=$(id);return Date.now()-lastInput<60000&&(box.matches(':hover')||!!box.querySelector(':focus-visible'))}
@@ -421,7 +424,7 @@ function drawExhibitions(){const focused=[...$('exhibitionRows').querySelectorAl
   const body=`<div class="thumb ${pal}">${exImg(r)}</div><div class="row-copy"><strong title="${esc(r.title)}">${esc(r.title)}</strong><small>${esc(r.museum)}</small></div><span class="trail"><b>${n<0?'종료':n===0?'오늘까지':'D-'+n}</b><small>${esc(r.end.slice(5).replace('-','.'))}까지</small></span>`;
   return `<div class="li" role="listitem">${/^https:\/\//.test(r.link||'')?`<a class="row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${body}</a>`:`<div class="row">${body}</div>`}</div>`}).join('')||'<p class="empty">표시할 전시가 없습니다.</p>';
  $('exhibitionRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.remove(),{once:true}));
- if(focused>=0){const again=$('exhibitionRows').querySelectorAll('a.row')[focused];if(again)again.focus()}}
+ fitLabels('exhibitionRows');if(focused>=0){const again=$('exhibitionRows').querySelectorAll('a.row')[focused];if(again)again.focus()}}
 function exTurn(step){exPage+=step;drawExhibitions();clearInterval(exTimer);exTimer=setInterval(()=>{if(!nightMode&&!document.hidden&&!listBusy('exhibitionRows')){exPage++;drawExhibitions()}},12000)}
 function renderExhibitions(rows=[]){const key=rows.map(r=>r.title).join('|');if(key!==exRows.map(r=>r.title).join('|'))exPage=0;exRows=rows;exTurn(0)}
 // Exact feed team names → trusted local filenames in logos/. Extend aliases as needed.
@@ -437,22 +440,22 @@ function logo(team){const entry=TEAM_LOGOS[team]||{},color=safeColor(entry.color
  return file?`<span class="team has-img" title="${esc(team)}"><img src="${esc(file)}" alt="${esc(initials)}" data-initials="${esc(initials)}"></span>`:`<span class="team" style="color:${color};box-shadow:inset 0 0 0 1.5px ${hexA(color,.6)}" title="${esc(team)}">${esc(initials)}</span>`}
 // Feed titles often carry emoji prefixes and [competition] suffixes: strip them for display.
 function cleanTitle(t){return String(t).replace(/^[^\p{L}\p{N}]+/u,'').replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\((?:time\s*)?tbc\)|\s+TBC$/ig,'').trim()||String(t)}
-const SP_PER=5;let spPage=0,spTimer=null;
+const SP_PER=4;let spPage=0,spTimer=null;
 function spTurn(step){spPage+=step;renderSports()}
 // Matches worth noticing now: any left today, and those before 07:00 tomorrow morning.
 function soonLabel(ms){const n=ddayN(dayKey(new Date(ms))),dawn=kstDate(ms).getUTCHours()<7;return n===0?(dawn?'오늘 새벽':'오늘'):n===1&&dawn?'내일 새벽':''}
 function renderSports(){const sports=data&&data.sports,now=Date.now(),end=now+14*86400000;
- const seen=new Set(),events=sports?sports.events.filter(e=>Date.parse(e.start)>=now&&Date.parse(e.start)<end).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)).filter(e=>{const k=e.start+'|'+cleanTitle(e.title).toLowerCase().split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/).slice(0,2).map(x=>x.replace(/\b(fc|cf|afc)\b/g,'').trim()).sort().join('/');if(seen.has(k))return false;seen.add(k);return true}).slice(0,SP_PER*6):[];
+ const seen=new Set(),events=sports?sports.events.filter(e=>Date.parse(e.start)>=now&&Date.parse(e.start)<end).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)).filter(e=>{const k=e.start+'|'+cleanTitle(e.title).toLowerCase().split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/).slice(0,2).map(x=>x.replace(/\b(fc|cf|afc)\b/g,'').trim()).sort().join('/');if(seen.has(k))return false;seen.add(k);return true}).slice(0,30):[];
  const parts=evenPages(events,SP_PER),pages=parts.length;spPage=((spPage%pages)+pages)%pages;$('spPager').hidden=pages<2;$('spPageNo').textContent=`${spPage+1} / ${pages}`;
  clearTimeout(spTimer);if(pages>1&&!nightMode)spTimer=setTimeout(()=>{if(nightMode)return;if(!document.hidden&&!listBusy('sportsRows'))spPage++;renderSports()},12000);
  let html=parts[spPage].map(e=>{const clean=cleanTitle(e.title),teams=/FORMULA|F1|MOTO|GOLF|TENNIS/i.test(e.calendar)?[clean]:clean.split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/i).slice(0,2),ms=Date.parse(e.start),n=ddayN(dayKey(new Date(ms)));
   const lg=e.league||e.calendar,soon=soonLabel(ms),pair=teams.length>1,name=pair?`${esc(teams[0])} <i>vs</i> ${esc(teams[1])}`:esc(clean);
   return `<div class="li${soon?' soon':''}" role="listitem"><div class="row"><span class="lead">${pair?logo(teams[0])+logo(teams[1]):logo(lg)}</span><div class="row-copy"><strong title="${esc(pair?teams.join(' vs '):e.title)}">${name}</strong><small title="${esc(e.calendar)}">${esc(lg)}</small></div><span class="trail"><b>${esc(hm(ms))}</b>${soon?`<span class="now">${soon}</span>`:`<small>${esc(mdw(ms))} · D-${n}</small>`}</span></div></div>`}).join('');
  if(sports){const shown=new Set(events.map(e=>e.league||e.calendar)),quiet=[];for(const src of sports.sources){const lg=src.league||src.name;if(events.some(e=>e.calendar===src.name)||shown.has(lg))continue;shown.add(lg);quiet.push({...src,name:lg})}
-  html+=quiet.slice(0,Math.max(0,5-events.length)).map(s=>`<div class="li" role="listitem"><div class="row"><span class="lead">${logo(s.name)}</span><div class="row-copy"><strong>${esc(s.name)}</strong><small>${s.ok===false?'수집 오류 · 이전 일정 유지':s.configured?'비시즌 안내 · 14일 내 경기 없음':'캘린더 미연동'}</small></div></div></div>`).join('')}
+  html+=quiet.slice(0,Math.max(0,SP_PER-events.length)).map(s=>`<div class="li" role="listitem"><div class="row"><span class="lead">${logo(s.name)}</span><div class="row-copy"><strong>${esc(s.name)}</strong><small>${s.ok===false?'수집 오류 · 이전 일정 유지':s.configured?'비시즌 안내 · 14일 내 경기 없음':'캘린더 미연동'}</small></div></div></div>`).join('')}
  if(sports){const soonN=events.filter(e=>soonLabel(Date.parse(e.start))).length;$('sportsAside').textContent=(soonN?`오늘·새벽 ${soonN}경기 · `:'')+`14일간 ${events.length}경기 · KST`}
  $('sportsRows').innerHTML=html||'<p class="empty">다음 경기를 기다리는 시간.<br><span class="tiny">연결된 스포츠 캘린더의 14일 이내 경기를 표시합니다.</span></p>';
- $('sportsRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.replaceWith(document.createTextNode(img.dataset.initials)),{once:true}))}
+ fitLabels('sportsRows');$('sportsRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.replaceWith(document.createTextNode(img.dataset.initials)),{once:true}))}
 let wake=null;async function requestWake(){if(document.visibilityState!=='visible')return;if(!('wakeLock' in navigator)){$('wakeStatus').textContent='Wake Lock 미지원 · caffeinate 사용';return}if(wake&&!wake.released)return;try{wake=await navigator.wakeLock.request('screen');$('wakeStatus').textContent='화면 유지 ON';wake.addEventListener('release',()=>{$('wakeStatus').textContent='화면 유지 해제 · caffeinate 병행'})}catch(e){$('wakeStatus').textContent='화면 유지 요청 불가 · caffeinate 사용'}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){requestWake();runClock();if(!nightMode)loadData()}});
 document.addEventListener('pointerdown',()=>{if(!wake||wake.released)requestWake()});
