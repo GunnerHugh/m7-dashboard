@@ -356,6 +356,35 @@ def expand_event(uid, rid, event, overrides, source, end, lower, default_zone):
     return result
 
 
+# Competitions without a subscribable calendar: ESPN's public scoreboard, one request per month.
+SPORTS_LEAGUES = ({"name": "ACL ELITE", "espn": "soccer/afc.champions", "color": "#4f7fd9"},
+                  {"name": "ACL TWO", "espn": "soccer/afc.cup", "color": "#d99a3d"})
+
+
+def league_events(league, now, end, timeout):
+    if not re.fullmatch(r"[a-z]+/[a-z0-9.]+", league["espn"]):
+        raise ValueError("리그 코드 오류")
+    rows = {}
+    for month in sorted({d.astimezone(timezone.utc).strftime("%Y%m") for d in (now, end)}):
+        url = f"https://site.api.espn.com/apis/site/v2/sports/{league['espn']}/scoreboard?dates={month}"
+        for event in json.loads(fetch_text(url, timeout)).get("events", []):
+            start = datetime.fromisoformat(event["date"].replace("Z", "+00:00")).astimezone(KST)
+            status = event.get("status", {}).get("type", {}).get("name", "")
+            if not now <= start < end or status in ("STATUS_POSTPONED", "STATUS_CANCELED"):
+                continue
+            match = event["competitions"][0]
+            sides = {c.get("homeAway"): c["team"] for c in match["competitors"]}
+            names = {k: str(sides[k].get("displayName", "")).strip()[:60] for k in ("home", "away")}
+            rows[event["id"]] = {
+                "id": f"espn-{event['id']}", "title": f"{names['home']} vs {names['away']}",
+                "location": str((match.get("venue") or {}).get("fullName") or ""),
+                "start": start.isoformat(), "end": (start + timedelta(hours=2)).isoformat(), "all_day": False,
+                "calendar": league["name"], "league": league["name"], "color": league["color"],
+                "badges": {names[k]: sides[k]["logo"] for k in names
+                           if str(sides[k].get("logo", "")).startswith("https://a.espncdn.com/")}}
+    return list(rows.values())
+
+
 def fetch_calendars(cfg, key, now, previous=None):
     """Per-source isolation: a failing feed keeps its last good events, others still refresh."""
     events, sources = [], []
@@ -382,6 +411,14 @@ def fetch_calendars(cfg, key, now, previous=None):
             continue
         row.update(ok=True, skipped=len(skipped))
         events.extend(e for e in parsed if not sports or now <= datetime.fromisoformat(e["start"]) < end)
+    for league in cfg.get("sports_leagues", SPORTS_LEAGUES) if sports else ():
+        row = {"name": league["name"], "configured": True, "league": league["name"], "ok": True}
+        sources.append(row)
+        try:
+            events.extend(league_events(league, now, end, cfg.get("request_timeout", 12)))
+        except Exception as exc:
+            row.update(ok=False, error=type(exc).__name__)
+            events.extend(e for e in old_events if e.get("calendar") == league["name"])
     return {"events": sorted(events, key=lambda e: e["start"]), "sources": sources,
             "synced": any(s.get("ok") for s in sources)}
 
@@ -455,7 +492,7 @@ def cache_thumbnail(url, timeout=12):
 BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 M7Dashboard/1.2"
 EXHIBITION_HOSTS = ("culture.seoul.go.kr", "www.mmca.go.kr", "www.museum.go.kr", "www.leeumhoam.org",
                     "sehwamuseum.org", "www.kukjegallery.com", "www.centrepompidou-hanwha.kr",
-                    "image-apma.amorepacific.com")
+                    "image-apma.amorepacific.com", "www.p-city.com")
 MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"), 1)}
 
@@ -627,6 +664,25 @@ def venue_apma(timeout):
     return rows
 
 
+def venue_paradise(timeout):
+    """Paradise City's Art Space page links the current show(s); dates and title are on the linked page."""
+    base = "https://www.p-city.com"
+    page = fetch_text(base + "/front/artSpace/overview", timeout)
+    rows = []
+    for seq in list(dict.fromkeys(re.findall(r"/front/event/eventView\?P_SEQ=(\d+)", page)))[:4]:
+        link = f"{base}/front/event/eventView?P_SEQ={seq}&P_CTNT_TY=imageTy"
+        body = fetch_text(link, timeout)
+        body = body[max(0, body.find("newviewBox")):]
+        title = plain((re.search(r"<h2[^>]*>(.*?)</h2>", body, re.S) or ["", ""])[1])
+        dates = plain((re.search(r"DATES</strong>\s*<p[^>]*>(.*?)(?:<br|</p>)", body, re.S) or ["", ""])[1])
+        p = parse_period(re.sub(r"(?<!\d)(\d\d)\s*년", r"20\1년", dates))     # '26년 9월 1일' → '2026년 9월 1일'
+        img = re.search(r'src="(?:https://www\.p-city\.com)?(/upload_file/[^"]+)"', body)
+        if title and p:
+            rows.append({"title": title, "museum": "파라다이스시티 아트스페이스", "start": p[0].isoformat(),
+                         "end": p[1].isoformat(), "img": base + img.group(1) if img else "", "link": link})
+    return rows
+
+
 def venue_seoul(cfg):
     """Seoul Open Data Plaza (culturalEventInfo, 전시/미술). The 'sample' key returns at most 5 rows."""
     def read(timeout):
@@ -656,7 +712,8 @@ VENUES = (("mmca", "국립현대미술관", venue_mmca), ("nmk", "국립중앙�
           ("leeum", "리움미술관", venue_leeumhoam("leeum", "LM", "리움미술관")),
           ("hoam", "호암미술관", venue_leeumhoam("hoam", "HM", "호암미술관")),
           ("sehwa", "세화미술관", venue_sehwa), ("kukje", "국제갤러리", venue_kukje),
-          ("pompidou", "퐁피두센터 한화", venue_pompidou), ("apma", "아모레퍼시픽미술관", venue_apma))
+          ("pompidou", "퐁피두센터 한화", venue_pompidou), ("apma", "아모레퍼시픽미술관", venue_apma),
+          ("paradise", "파라다이스시티", venue_paradise))
 
 
 def fetch_exhibitions(cfg, now, previous=None, force=False):
@@ -784,6 +841,53 @@ def unseal(blob, password):
 LOGO_INDEX = "team_logos.json"
 
 
+# Korean clubs: database name → names used by Korean/English calendars. Logos are collected in advance.
+KOREAN_CLUBS = {
+    # K LEAGUE
+    "Ulsan HD": "울산 HD|울산 HD FC|울산|울산 현대|Ulsan HD FC|Ulsan Hyundai",
+    "Pohang Steelers": "포항 스틸러스|포항",
+    "Jeonbuk Hyundai Motors": "전북 현대 모터스|전북 현대|전북|Jeonbuk Motors|Jeonbuk Hyundai Motors FC",
+    "FC Seoul": "FC 서울|FC서울|서울",
+    "Daejeon Hana Citizen": "대전 하나 시티즌|대전하나시티즌|대전|Daejeon Hana Citizen FC|Daejeon Citizen",
+    "Gangwon FC": "강원 FC|강원FC|강원",
+    "Gwangju FC": "광주 FC|광주FC|광주",
+    "Incheon United": "인천 유나이티드|인천|Incheon United FC",
+    "Jeju SK": "제주 SK FC|제주 SK|제주SK|제주|제주 유나이티드|Jeju SK FC|Jeju United",
+    "Gimcheon Sangmu": "김천 상무|김천상무|김천|Gimcheon Sangmu FC",
+    "FC Anyang": "FC 안양|FC안양|안양",
+    "Bucheon FC 1995": "부천 FC 1995|부천 FC|부천FC|부천|부천FC1995",
+    "Daegu FC": "대구 FC|대구FC|대구",
+    "Suwon Samsung Bluewings": "수원 삼성 블루윙즈|수원 삼성|수원삼성|수원|Suwon Bluewings",
+    "Suwon FC": "수원 FC|수원FC",
+    "Seongnam FC": "성남 FC|성남FC|성남",
+    "Busan IPark": "부산 아이파크|부산|Busan I'Park",
+    "Jeonnam Dragons": "전남 드래곤즈|전남",
+    "Seoul E Land": "서울 이랜드 FC|서울 이랜드|서울이랜드|서울E|Seoul E-Land|Seoul E-Land FC",
+    "Gyeongnam FC": "경남 FC|경남FC|경남",
+    "Chungnam Asan": "충남 아산 FC|충남 아산|충남아산|Chungnam Asan FC",
+    "Ansan Greeners": "안산 그리너스 FC|안산 그리너스|안산|Ansan Greeners FC",
+    "Gimpo FC": "김포 FC|김포FC|김포",
+    "Cheonan City": "천안 시티 FC|천안시티FC|천안|Cheonan City FC",
+    "Chungbuk Cheongju": "충북 청주 FC|충북청주FC|충북 청주|충북청주|Chungbuk Cheongju FC",
+    "Hwaseong FC": "화성 FC|화성FC|화성",
+    "Yongin FC": "용인 FC|용인FC|용인",
+    "Paju Frontier": "파주 프런티어|파주 프런티어 FC|파주|Paju Frontier FC|Paju Citizen",
+    "Gimhae FC": "김해 FC|김해FC|김해|Gimhae City|Gimhae FC 2008",
+    # KBO
+    "Kia Tigers": "KIA 타이거즈|기아 타이거즈|KIA|기아|KIA Tigers",
+    "Samsung Lions": "삼성 라이온즈|삼성",
+    "LG Twins": "LG 트윈스|LG",
+    "Doosan Bears": "두산 베어스|두산",
+    "KT Wiz": "KT 위즈|kt 위즈|KT|kt|kt wiz|KT wiz",
+    "SSG Landers": "SSG 랜더스|SSG",
+    "Lotte Giants": "롯데 자이언츠|롯데",
+    "Hanwha Eagles": "한화 이글스|한화",
+    "NC Dinos": "NC 다이노스|NC",
+    "Kiwoom Heroes": "키움 히어로즈|키움",
+}
+CLUB_ALIASES = {alias: club for club, names in KOREAN_CLUBS.items() for alias in names.split("|")}
+
+
 def norm_team(name):
     text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
@@ -814,7 +918,7 @@ def logo_variants(name):
 
 def lookup_badge(name, timeout=10):
     """Return a badge URL only for an exact (normalised) team-name match."""
-    wanted = {norm_team(v) for v in logo_variants(name)}
+    wanted = {norm_team(v) for v in logo_variants(name)} - {""}    # Korean-only names normalise to ""
     for variant in logo_variants(name):
         url = "https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=" + quote(variant)
         with urlopen(Request(url, headers={"User-Agent": "M7Dashboard/1.1"}), timeout=timeout) as r:
@@ -835,13 +939,17 @@ def update_team_logos(data, limit=8, timeout=10):
         index = read_json(path)
     except (OSError, ValueError):
         index = {}
-    teams = []
+    teams, badges = [], {}
     for event in (data.get("sports") or {}).get("events", []):
+        badges.update({k: v for k, v in (event.get("badges") or {}).items()
+                       if str(v).startswith("https://a.espncdn.com/")})
         if event.get("league") == "FORMULA 1":
             continue
         for team in match_teams(event.get("title", "")):
-            if team not in teams:
+            team = CLUB_ALIASES.get(team, team)
+            if team not in teams and team.upper() not in ("TBD", "TBC"):
                 teams.append(team)
+    teams += [club for club in KOREAN_CLUBS if club not in teams]     # after the fixtures, which show first
     done, changed = 0, False
     for team in teams:
         entry = index.get(team) or {}
@@ -853,13 +961,13 @@ def update_team_logos(data, limit=8, timeout=10):
             break
         done += 1
         try:
-            badge = lookup_badge(team, timeout)
+            badge = badges.get(team) or lookup_badge(team, timeout)
             if not badge:
                 index[team] = {"none": time.time()}
             else:
                 (BASE / "logos").mkdir(exist_ok=True)
                 rel = "logos/t-" + hashlib.sha1(team.encode()).hexdigest()[:12] + ".png"
-                with urlopen(Request(badge + "/small", headers={"User-Agent": "M7Dashboard/1.1"}), timeout=timeout) as r:
+                with urlopen(Request(badge if team in badges else badge + "/small", headers={"User-Agent": "M7Dashboard/1.1"}), timeout=timeout) as r:
                     raw = r.read(MAX_BYTES + 1)
                 if raw[:4] != b"\x89PNG" or len(raw) > MAX_BYTES:
                     raise ValueError("PNG 아님")
@@ -871,6 +979,10 @@ def update_team_logos(data, limit=8, timeout=10):
                 break
             continue
         changed = True
+    for alias, club in CLUB_ALIASES.items():
+        entry = index.get(club) or {}
+        if entry.get("file") and index.get(alias) != entry:
+            index[alias], changed = dict(entry), True
     if changed or not path.exists():
         atomic_json(path, index)
     return {k: v["file"] for k, v in index.items() if v.get("file")}

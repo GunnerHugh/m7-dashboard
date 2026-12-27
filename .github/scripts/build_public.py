@@ -62,7 +62,7 @@ if data_path.exists():
     snapshot["calendar"] = calendar
     fetch_data.atomic_json(data_path, snapshot)
 try:
-    logos = fetch_data.update_team_logos(fetch_data.previous_snapshot(), limit=12)
+    logos = fetch_data.update_team_logos(fetch_data.previous_snapshot(), limit=24)
     print("logos:", len(logos), flush=True)
 except Exception as exc:  # logos are optional
     print("logos skipped:", type(exc).__name__, flush=True)

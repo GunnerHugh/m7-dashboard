@@ -25,6 +25,13 @@ def parse(text):
     return f.parse_ics(text, SOURCE, NOW, NOW + timedelta(days=62))
 
 
+def setUpModule():
+    """No test may reach the league feed; the ones that need it patch their own response."""
+    real = f.fetch_text
+    f.fetch_text = lambda *a, **k: (_ for _ in ()).throw(OSError("offline test"))
+    unittest.addModuleCleanup(setattr, f, "fetch_text", real)
+
+
 class CalendarTests(unittest.TestCase):
     def test_utc_and_fold_escape(self):
         rows = parse(ics("UID:1\nDTSTART:20261220T010000Z\nSUMMARY:Hello\\,\n  world\\nnext"))
@@ -80,7 +87,7 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(len(skipped), 2)
 
     def test_sports_14_day_window(self):
-        cfg = {"sports_calendars": [{"name": "NBA", "url": "https://example.test/feed"}]}
+        cfg = {"sports_leagues": [], "sports_calendars": [{"name": "NBA", "url": "https://example.test/feed"}]}
         feed = ics("UID:old\nDTSTART:20261220T005900Z", "UID:now\nDTSTART:20261220T010000Z", "UID:edge\nDTSTART:20270103T010000Z")
         with patch.object(f, "download", return_value=feed):
             rows = f.fetch_calendars(cfg, "sports_calendars", NOW)["events"]
@@ -282,7 +289,7 @@ class LogoRetryTests(unittest.TestCase):
     def test_temporary_error_is_not_remembered_as_missing(self):
         data = {"sports": {"events": [{"title": "Espanyol vs Monza", "league": "LA LIGA"}]}}
         limited = HTTPError("u", 429, "Too Many Requests", {}, None)
-        with tempfile.TemporaryDirectory() as tmp, patch.object(f, "BASE", Path(tmp)):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(f, "BASE", Path(tmp)), patch.object(f, "KOREAN_CLUBS", {}):
             # an old-style 7-day "miss" must not block a retry either
             f.atomic_json(Path(tmp) / f.LOGO_INDEX, {"Espanyol": {"miss": 9e12}})
             with patch.object(f, "lookup_badge", side_effect=limited) as look:
@@ -294,6 +301,55 @@ class LogoRetryTests(unittest.TestCase):
                 f.update_team_logos(data)
                 f.update_team_logos(data)
                 self.assertEqual(look.call_count, 2)      # really absent: once per team per day
+
+
+class LeagueFeedTests(unittest.TestCase):
+    def event(self, eid, date, home, away, status="STATUS_SCHEDULED"):
+        logo = "https://a.espncdn.com/i/teamlogos/soccer/500/1.png"
+        return {"id": eid, "date": date, "status": {"type": {"name": status}}, "competitions": [{"competitors": [
+            {"homeAway": "away", "team": {"displayName": away, "logo": "https://evil.example/x.png"}},
+            {"homeAway": "home", "team": {"displayName": home, "logo": logo}}]}]}
+
+    def test_window_status_and_kst(self):
+        body = json.dumps({"events": [self.event("1", "2026-12-27T16:00Z", "Al Nassr", "Al Wasl"),
+                                      self.event("2", "2026-12-01T10:00Z", "Past", "Match"),
+                                      self.event("3", "2026-12-28T10:00Z", "Off", "Match", "STATUS_POSTPONED")]})
+        with patch.object(f, "fetch_text", return_value=body):
+            rows = f.league_events(f.SPORTS_LEAGUES[0], NOW, NOW + timedelta(days=14), 5)
+        self.assertEqual([r["title"] for r in rows], ["Al Nassr vs Al Wasl"])
+        self.assertEqual(rows[0]["start"], "2026-12-28T01:00:00+09:00")
+        self.assertEqual(list(rows[0]["badges"]), ["Al Nassr"])
+
+    def test_failed_league_keeps_previous_matches(self):
+        old = {"events": [{"calendar": "ACL TWO", "title": "FC Seoul vs Gangwon FC", "start": "2026-12-22T10:00:00+09:00"}]}
+        with patch.object(f, "league_events", side_effect=OSError):
+            got = f.fetch_calendars({}, "sports_calendars", NOW, old)
+        self.assertEqual(got["events"], old["events"])
+        self.assertFalse(got["sources"][1]["ok"])
+
+    def test_korean_aliases_share_one_logo(self):
+        png = b"\x89PNG" + b"0" * 10
+        with tempfile.TemporaryDirectory() as tmp, patch.object(f, "BASE", Path(tmp)), \
+                patch.object(f, "KOREAN_CLUBS", {"Doosan Bears": ""}), patch.object(f, "lookup_badge", return_value="https://x/b.png"), \
+                patch.object(f, "urlopen") as web:
+            web.return_value.__enter__.return_value.read.return_value = png
+            logos = f.update_team_logos({"sports": {"events": []}})
+        self.assertEqual(logos["두산"], logos["Doosan Bears"])
+
+    def test_korean_only_name_never_matches_another_club(self):
+        body = json.dumps({"teams": [{"strTeam": "Other", "strTeamAlternate": "다른 팀", "strBadge": "https://x"}]}).encode()
+        with patch.object(f, "urlopen") as web, patch.object(f.time, "sleep"):
+            web.return_value.__enter__.return_value.read.return_value = body
+            self.assertEqual(f.lookup_badge("없는 팀"), "")
+
+    def test_paradise_two_digit_year(self):
+        pages = {"overview": '<a href="/front/event/eventView?P_SEQ=1&P_CTNT_TY=imageTy">',
+                 "eventView": '<div class="newviewBox"><h2>NEW</h2><img src="https://www.p-city.com/upload_file/a.jpg">'
+                              '<strong>DATES</strong><p>26년 9월 1일(화) - 27년 2월 10일(수)<br/>10:00</p>'}
+        with patch.object(f, "fetch_text", side_effect=lambda u, t: pages["eventView" if "eventView" in u else "overview"]):
+            row = f.venue_paradise(5)[0]
+        self.assertEqual((row["start"], row["end"], row["img"]),
+                         ("2026-09-01", "2027-02-10", "https://www.p-city.com/upload_file/a.jpg"))
 
 
 class ExhibitionTests(unittest.TestCase):
