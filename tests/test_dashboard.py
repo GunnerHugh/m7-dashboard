@@ -374,6 +374,19 @@ class LeagueFeedTests(unittest.TestCase):
                          ("2026-09-01", "2027-02-10", "https://www.p-city.com/upload_file/a.jpg"))
 
 
+class MyArtTests(unittest.TestCase):
+    def test_split_title_and_duplicate_mobile_block(self):
+        block = ('<img id="img_w1" src="https://cdn.imweb.me/thumbnail/1/a.jpg" /><div class="text-table "><div>'
+                 '<p><strong>봉주르, 장자</strong><strong>크 상페</strong></p><p>Bonjour</p>'
+                 '<p>전시기간: 2026. 09. 10 - 2027. 01. 03</p></div></div>')
+        menu = '<div class="text-table "><div><h4>현재전시</h4></div></div>'
+        with patch.object(f, "fetch_text", side_effect=lambda u, t: menu + block * 2 if u.endswith("/7") else menu):
+            rows = f.venue_myart(5)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["title"], rows[0]["start"], rows[0]["end"], rows[0]["img"]),
+                         ("봉주르, 장자크 상페", "2026-09-10", "2027-01-03", "https://cdn.imweb.me/thumbnail/1/a.jpg"))
+
+
 class ExhibitionTests(unittest.TestCase):
     def test_seoul_rows_filtered_and_cleaned(self):
         rows = [{"TITLE": "[서울시립미술관] 새 전시", "PLACE": "1층", "STRTDATE": "2026-12-18 00:00:00.0", "END_DATE": "2027-03-01 00:00:00.0", "MAIN_IMG": ""},

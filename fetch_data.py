@@ -561,7 +561,7 @@ def cache_thumbnail(url, timeout=12):
 BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36 M7Dashboard/1.2"
 EXHIBITION_HOSTS = ("culture.seoul.go.kr", "www.mmca.go.kr", "www.museum.go.kr", "www.leeumhoam.org",
                     "sehwamuseum.org", "www.kukjegallery.com", "www.centrepompidou-hanwha.kr",
-                    "image-apma.amorepacific.com", "www.p-city.com")
+                    "image-apma.amorepacific.com", "www.p-city.com", "cdn.imweb.me")
 MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august",
                                        "september", "october", "november", "december"), 1)}
 
@@ -756,6 +756,28 @@ def venue_paradise(timeout):
     return rows
 
 
+def venue_myart(timeout):
+    """마이아트뮤지엄 원그로브점: /7 is the current show page, /17 the upcoming one. Each text block starts with the
+    title, then an English title, then '전시기간: …'; the poster is the image widget before it."""
+    base, rows = "https://www.mamuone.com", {}
+    for path in ("/7", "/17"):
+        page = fetch_text(base + path, timeout)
+        chunks = page.split('class="text-table')
+        for before, chunk in zip(chunks, chunks[1:]):
+            # words are split across inline tags ('장자</strong><strong>크'), so join them without spaces
+            lines = [plain(re.sub(r"<[^>]+>", "", b)) for b in re.split(r"</(?:p|h\d|div)>", chunk)]
+            lines = [x for x in lines if x and not x.startswith(">")] or [""]
+            period = next((x for x in lines[:8] if re.match(r"전시\s*기간", x)), "")
+            p, title = parse_period(period), re.sub(r'^[^>]*">\s*', "", lines[0])
+            if not p or not title or title.startswith("전시"):
+                continue
+            imgs = re.findall(r'<img id="img_w[^>]*src="(https://cdn\.imweb\.me/thumbnail/[^"]+)"', before)
+            rows.setdefault((p, re.sub(r"\s", "", title)), {
+                "title": title, "museum": "마이아트뮤지엄 원그로브점", "start": p[0].isoformat(), "end": p[1].isoformat(),
+                "img": imgs[-1] if imgs else "", "link": base + path})
+    return list(rows.values())
+
+
 def venue_seoul(cfg):
     """Seoul Open Data Plaza (culturalEventInfo, 전시/미술). The 'sample' key returns at most 5 rows."""
     def read(timeout):
@@ -786,7 +808,8 @@ VENUES = (("mmca", "국립현대미술관", venue_mmca), ("nmk", "국립중앙�
           ("hoam", "호암미술관", venue_leeumhoam("hoam", "HM", "호암미술관")),
           ("sehwa", "세화미술관", venue_sehwa), ("kukje", "국제갤러리", venue_kukje),
           ("pompidou", "퐁피두센터 한화", venue_pompidou), ("apma", "아모레퍼시픽미술관", venue_apma),
-          ("paradise", "파라다이스시티", venue_paradise))
+          ("paradise", "파라다이스시티", venue_paradise),
+          ("myart", "마이아트뮤지엄", venue_myart))
 
 
 def fetch_exhibitions(cfg, now, previous=None, force=False):
