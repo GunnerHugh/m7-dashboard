@@ -87,7 +87,7 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(len(skipped), 2)
 
     def test_sports_14_day_window(self):
-        cfg = {"sports_leagues": [], "sports_calendars": [{"name": "NBA", "url": "https://example.test/feed"}]}
+        cfg = {"sports_leagues": [], "korean_clubs": [], "sports_calendars": [{"name": "NBA", "url": "https://example.test/feed"}]}
         feed = ics("UID:old\nDTSTART:20261220T005900Z", "UID:now\nDTSTART:20261220T010000Z", "UID:edge\nDTSTART:20270103T010000Z")
         with patch.object(f, "download", return_value=feed):
             rows = f.fetch_calendars(cfg, "sports_calendars", NOW)["events"]
@@ -326,6 +326,28 @@ class LeagueFeedTests(unittest.TestCase):
             got = f.fetch_calendars({}, "sports_calendars", NOW, old)
         self.assertEqual(got["events"], old["events"])
         self.assertFalse(got["sources"][1]["ok"])
+
+    def test_kbo_followed_clubs_only(self):
+        def row(*cells):
+            return {"row": [{"Text": c} for c in cells]}
+        tail = ("", "", "", "")
+        body = json.dumps({"rows": [
+            row("12.21(월)", "<b>18:30</b>", "<span>두산</span><em><span>vs</span></em><span>키움</span>", *tail, "고척", "-"),
+            row("<b>18:30</b>", "<span>KIA</span><em><span>vs</span></em><span>LG</span>", *tail, "잠실", "-"),
+            row("<b>18:30</b>", "<span>KT</span><em><span>vs</span></em><span>두산</span>", *tail, "잠실", "우천취소"),
+            row("12.22(화)", "<b>18:30</b>", "<span>두산</span><em><span>vs</span></em><span>KT</span>", *tail, "수원", "-")]})
+        with patch.object(f, "fetch_text", return_value=body):
+            rows = f.kbo_events(f.MY_KOREAN_CLUBS, NOW, NOW + timedelta(days=5), 5)
+        self.assertEqual([(r["title"], r["start"][:16]) for r in rows],
+                         [("키움 히어로즈 vs 두산 베어스", "2026-12-21T18:30"), ("KT 위즈 vs 두산 베어스", "2026-12-22T18:30")])
+
+    def test_kleague_suwon_is_bluewings_not_suwon_fc(self):
+        def game(home, away, time="14:00"):
+            return {"gameDate": "2026.12.21", "gameTime": time, "homeTeamName": home, "awayTeamName": away}
+        body = json.dumps({"data": {"scheduleList": [game("수원FC", "김포"), game("수원", "수원FC"), game("서울", "김천", "")]}})
+        with patch.object(f, "fetch_text", side_effect=lambda u, t, data, as_json: body if data["leagueId"] == "2" else '{"data": {}}'):
+            rows = f.kleague_events(f.MY_KOREAN_CLUBS, NOW, NOW + timedelta(days=5), 5)
+        self.assertEqual([(r["title"], r["league"]) for r in rows], [("수원 삼성 블루윙즈 vs 수원 FC", "K LEAGUE 2")])
 
     def test_korean_aliases_share_one_logo(self):
         png = b"\x89PNG" + b"0" * 10

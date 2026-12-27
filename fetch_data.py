@@ -385,6 +385,75 @@ def league_events(league, now, end, timeout):
     return list(rows.values())
 
 
+# Followed Korean clubs (keys of KOREAN_CLUBS); config "korean_clubs" overrides, [] turns this off.
+MY_KOREAN_CLUBS = ("Kiwoom Heroes", "Doosan Bears", "FC Seoul", "Suwon Samsung Bluewings")
+
+
+def months_between(now, end):
+    return sorted({(d.year, d.month) for d in (now, end)})
+
+
+def korean_match(feed, league, color, home, away, start, place, now, end, clubs):
+    """One fixture row if a followed club plays inside the window, else None."""
+    sides = [CLUB_ALIASES.get(n, n) for n in (home, away)]
+    if not now <= start < end or not set(sides) & set(clubs):
+        return None
+    names = [KOREAN_CLUBS[c].split("|")[0] if c in KOREAN_CLUBS else c for c in sides]
+    return {"id": f"{feed}-{start:%Y%m%d%H%M}-{'-'.join(names)}", "title": " vs ".join(names), "location": place,
+            "start": start.isoformat(), "end": (start + timedelta(hours=3 if feed == "KBO" else 2)).isoformat(),
+            "all_day": False, "calendar": feed, "league": league, "color": color}
+
+
+def kbo_events(clubs, now, end, timeout):
+    """KBO's own schedule. The day cell appears only on the first game of each day."""
+    rows = []
+    for year, month in months_between(now, end):
+        form = {"leId": 1, "srIdList": "0,1,3,4,5,7,8,9,6", "seasonId": year, "gameMonth": f"{month:02d}", "teamId": ""}
+        body = fetch_text("https://www.koreabaseball.com/ws/Schedule.asmx/GetScheduleList", timeout, data=form,
+                          referer="https://www.koreabaseball.com/Schedule/Schedule.aspx")
+        day = None
+        for row in json.loads(body)["rows"]:
+            cells = [plain(c.get("Text")) for c in row["row"]]
+            found = re.match(r"(\d{2})\.(\d{2})\(", cells[0])
+            if found:
+                day, cells = (int(found.group(1)), int(found.group(2))), cells[1:]
+            clock = re.fullmatch(r"(\d{1,2}):(\d{2})", cells[0])
+            teams = re.fullmatch(r"(\S+)\s+(?:\d+\s+)?vs(?:\s+\d+)?\s+(\S+)", cells[1]) if len(cells) > 2 else None
+            if not (day and clock and teams) or "취소" in cells[-1] or "사정" in cells[-1]:
+                continue
+            start = datetime(year, *day, int(clock.group(1)), int(clock.group(2)), tzinfo=KST)
+            rows.append(korean_match("KBO", "KBO", "#3f6fb5", teams.group(2), teams.group(1), start, cells[-2],
+                                     now, end, clubs))               # KBO lists away first
+    return [r for r in rows if r]
+
+
+def kleague_events(clubs, now, end, timeout):
+    """K League's own schedule, divisions 1 and 2 (a club can move between them)."""
+    rows = []
+    for year, month in months_between(now, end):
+        for division in (1, 2):
+            body = fetch_text("https://www.kleague.com/getScheduleList.do", timeout,
+                              data={"leagueId": str(division), "year": str(year), "month": f"{month:02d}"}, as_json=True)
+            for game in json.loads(body)["data"].get("scheduleList") or []:
+                try:
+                    start = datetime.strptime(f"{game['gameDate']} {game['gameTime']}", "%Y.%m.%d %H:%M").replace(tzinfo=KST)
+                except (KeyError, ValueError):        # kick-off not fixed yet
+                    continue
+                rows.append(korean_match("K LEAGUE", f"K LEAGUE {division}", "#c8443c", game.get("homeTeamName") or "",
+                                         game.get("awayTeamName") or "", start, game.get("fieldName") or "",
+                                         now, end, clubs))
+    return [r for r in rows if r]
+
+
+def extra_feeds(cfg):
+    """(name, reader(now, end, timeout)) for every competition that has no calendar to subscribe to."""
+    feeds = [(lg["name"], lambda *a, lg=lg: league_events(lg, *a)) for lg in cfg.get("sports_leagues", SPORTS_LEAGUES)]
+    clubs = cfg.get("korean_clubs", MY_KOREAN_CLUBS)
+    if clubs:
+        feeds += [("K LEAGUE", lambda *a: kleague_events(clubs, *a)), ("KBO", lambda *a: kbo_events(clubs, *a))]
+    return feeds
+
+
 def fetch_calendars(cfg, key, now, previous=None):
     """Per-source isolation: a failing feed keeps its last good events, others still refresh."""
     events, sources = [], []
@@ -411,14 +480,14 @@ def fetch_calendars(cfg, key, now, previous=None):
             continue
         row.update(ok=True, skipped=len(skipped))
         events.extend(e for e in parsed if not sports or now <= datetime.fromisoformat(e["start"]) < end)
-    for league in cfg.get("sports_leagues", SPORTS_LEAGUES) if sports else ():
-        row = {"name": league["name"], "configured": True, "league": league["name"], "ok": True}
+    for name, reader in extra_feeds(cfg) if sports else ():
+        row = {"name": name, "configured": True, "league": name, "ok": True}
         sources.append(row)
         try:
-            events.extend(league_events(league, now, end, cfg.get("request_timeout", 12)))
+            events.extend(reader(now, end, cfg.get("request_timeout", 12)))
         except Exception as exc:
             row.update(ok=False, error=type(exc).__name__)
-            events.extend(e for e in old_events if e.get("calendar") == league["name"])
+            events.extend(e for e in old_events if e.get("calendar") == name)
     return {"events": sorted(events, key=lambda e: e["start"]), "sources": sources,
             "synced": any(s.get("ok") for s in sources)}
 
@@ -497,12 +566,16 @@ MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "
                                        "september", "october", "november", "december"), 1)}
 
 
-def fetch_text(url, timeout=12, data=None, accept="*/*"):
+def fetch_text(url, timeout=12, data=None, accept="*/*", referer="", as_json=False):
     headers = {"User-Agent": BROWSER_UA, "Accept": accept, "Accept-Language": "ko-KR,ko;q=0.9"}
     if data is not None:
         headers["Content-Type"] = "application/x-www-form-urlencoded; charset=UTF-8"
         headers["X-Requested-With"] = "XMLHttpRequest"
-        data = urlencode(data).encode()
+        data = json.dumps(data).encode() if as_json else urlencode(data).encode()
+    if as_json:
+        headers["Content-Type"] = "application/json; charset=UTF-8"
+    if referer:
+        headers["Referer"] = referer
     with urlopen(Request(url, data=data, headers=headers), timeout=timeout) as r:
         return r.read(MAX_BYTES).decode("utf-8", "replace")
 
