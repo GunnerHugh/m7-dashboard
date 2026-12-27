@@ -828,7 +828,8 @@ def lookup_badge(name, timeout=10):
 
 
 def update_team_logos(data, limit=8, timeout=10):
-    """Download transparent PNG badges for teams in upcoming fixtures. Misses are retried after 7 days."""
+    """Download transparent PNG badges for teams in upcoming fixtures. A team the database really lacks is
+    retried daily; a network or rate-limit error is never recorded, so the next run simply tries again."""
     path = BASE / LOGO_INDEX
     try:
         index = read_json(path)
@@ -846,7 +847,7 @@ def update_team_logos(data, limit=8, timeout=10):
         entry = index.get(team) or {}
         if entry.get("file") and (BASE / entry["file"]).exists():
             continue
-        if entry.get("miss") and time.time() - entry["miss"] < 7 * 86400:
+        if entry.get("none") and time.time() - entry["none"] < 86400:
             continue
         if done >= limit:
             break
@@ -854,7 +855,7 @@ def update_team_logos(data, limit=8, timeout=10):
         try:
             badge = lookup_badge(team, timeout)
             if not badge:
-                index[team] = {"miss": time.time()}
+                index[team] = {"none": time.time()}
             else:
                 (BASE / "logos").mkdir(exist_ok=True)
                 rel = "logos/t-" + hashlib.sha1(team.encode()).hexdigest()[:12] + ".png"
@@ -864,8 +865,11 @@ def update_team_logos(data, limit=8, timeout=10):
                     raise ValueError("PNG 아님")
                 (BASE / rel).write_bytes(raw)
                 index[team] = {"file": rel}
-        except Exception:
-            index[team] = {"miss": time.time()}
+        except Exception as exc:
+            print(f"logo retry later: {team} ({type(exc).__name__} {getattr(exc, 'code', '')})", flush=True)
+            if getattr(exc, "code", None) == 429:   # rate limited: the rest would fail too
+                break
+            continue
         changed = True
     if changed or not path.exists():
         atomic_json(path, index)

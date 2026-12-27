@@ -278,6 +278,24 @@ class LeagueAndLogoTests(unittest.TestCase):
         self.assertEqual(f.match_teams("🏁 FORMULA 1 GRAND PRIX"), [])
 
 
+class LogoRetryTests(unittest.TestCase):
+    def test_temporary_error_is_not_remembered_as_missing(self):
+        data = {"sports": {"events": [{"title": "Espanyol vs Monza", "league": "LA LIGA"}]}}
+        limited = HTTPError("u", 429, "Too Many Requests", {}, None)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(f, "BASE", Path(tmp)):
+            # an old-style 7-day "miss" must not block a retry either
+            f.atomic_json(Path(tmp) / f.LOGO_INDEX, {"Espanyol": {"miss": 9e12}})
+            with patch.object(f, "lookup_badge", side_effect=limited) as look:
+                f.update_team_logos(data)
+                self.assertEqual(look.call_count, 1)      # stops once rate limited
+                f.update_team_logos(data)
+                self.assertEqual(look.call_count, 2)      # and tries again on the next run
+            with patch.object(f, "lookup_badge", return_value="") as look:
+                f.update_team_logos(data)
+                f.update_team_logos(data)
+                self.assertEqual(look.call_count, 2)      # really absent: once per team per day
+
+
 class ExhibitionTests(unittest.TestCase):
     def test_seoul_rows_filtered_and_cleaned(self):
         rows = [{"TITLE": "[서울시립미술관] 새 전시", "PLACE": "1층", "STRTDATE": "2026-12-18 00:00:00.0", "END_DATE": "2027-03-01 00:00:00.0", "MAIN_IMG": ""},
