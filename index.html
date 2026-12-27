@@ -49,10 +49,10 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:2vw}
 .card{display:flex;flex-direction:column;min-height:0;border-top:2px solid var(--rule)}
 .card.field{border-top:0;background:var(--field);color:var(--field-ink);border-radius:4px;padding:0 1.4vw}
 .card-head{display:flex;align-items:baseline;gap:.9vw;padding:1.3vh 0 1.1vh;flex-shrink:0}
-.card-head h2{margin:0;font-size:clamp(15px,1.25vw,26px);font-weight:650;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card-head .aside{margin-left:auto;font-size:.86em;color:var(--muted);white-space:nowrap}
+.card-head h2{margin:0;font-size:clamp(17px,1.45vw,32px);font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-head .aside{margin-left:auto;font-size:.96em;color:var(--muted);white-space:nowrap}
 .field .card-head .aside,.field .head-btn{color:var(--field-muted)}
-.head-btn{margin-left:auto;font-size:.86em;color:var(--muted);white-space:nowrap;padding:.2em 0}
+.head-btn{margin-left:auto;font-size:.96em;color:var(--muted);white-space:nowrap;min-width:48px;min-height:48px;margin-top:-14px;margin-bottom:-14px;text-align:right}
 .head-btn:hover{color:var(--ink)}.field .head-btn:hover{color:var(--field-ink)}
 .head-btn+.head-btn{margin-left:0}.card-head .aside+.head-btn{margin-left:1.1vw}
 .card-body{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:1.2vh}
@@ -95,47 +95,42 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:2vw}
 .day .hname{position:absolute;top:calc(50% + 1.02em);font-size:.5em;line-height:1;color:var(--holiday);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .dots{display:flex;gap:3px;height:4px;position:absolute;bottom:4%}.dot{width:4px;height:4px;border-radius:50%}
 .cal-nav{display:flex;align-items:center;gap:.9em;margin-left:.4vw;font-size:.95em}
-.cal-nav button{color:var(--muted);line-height:1;padding:.1em .2em;font-size:1.15em}.cal-nav button:hover{color:var(--ink)}
-.cal-nav button#calToday{font-size:.82em;border-bottom:1px solid currentColor;padding:0}
+.cal-nav{gap:0}.cal-nav button{color:var(--muted);line-height:1;font-size:1.5em;min-width:48px;min-height:48px;margin:-14px 0;border-radius:50%}.cal-nav button:active,.head-btn:active{color:var(--ink);opacity:.6}.cal-nav button:hover{color:var(--ink)}
+.cal-nav button#calToday{font-size:.96em;text-decoration:underline;text-underline-offset:.25em;padding:0 .4em}
 .agenda{display:flex;flex-direction:column;min-height:0;overflow:hidden;border-left:1px solid var(--line);padding-left:2vw}
-.agenda h3{margin:.2vh 0 1vh;font-size:.86em;font-weight:500;color:var(--muted)}
-.event{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:baseline;gap:.9em;padding:1.05vh 0;border-bottom:1px solid var(--line)}
-.event:last-child{border:0}
-.event .d{font-size:.86em;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:.5em}
-.event .d i{width:.5em;height:.5em;border-radius:50%;display:inline-block}
-.event .d.is-today{color:var(--ink);font-weight:650}
-.event .t{font-weight:600;white-space:nowrap}
-.event .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Exhibitions */
-.rows{flex:1;display:flex;flex-direction:column;justify-content:space-around;min-height:0}
-.row{display:flex;align-items:center;gap:1.1vw;padding:.8vh 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.row:last-child{border:0}
-a.row:hover strong{text-decoration:underline;text-underline-offset:.2em}
-.ex-nav{margin-left:1vw}.ex-no{font-size:.82em;color:var(--muted);min-width:3.2em;text-align:center}
-.thumb{width:clamp(40px,6vh,72px);height:clamp(40px,6vh,72px);border-radius:2px;flex-shrink:0;overflow:hidden;background:var(--soft)}
-.thumb img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.9)}
+.agenda h3{margin:.2vh 0 .4vh;font-size:var(--l2);font-weight:500;color:var(--muted)}
+/* Lists (exhibitions, fixtures, agenda). Apple HIG: succinct rows, large-screen type sizes, 4.5:1 contrast.
+   Material 3: leading visual, label over supporting text, trailing details, inset dividers, 48px targets. */
+:root{--l1:clamp(16px,1.25vw,30px);--l2:clamp(14px,1vw,24px);--lead:clamp(56px,4.9vw,116px)}
+.rows,.agenda-list{flex:1;display:flex;flex-direction:column;min-height:0}
+.li{flex:1 1 0;min-height:0;max-height:10.4vh;display:flex;position:relative}
+.li+.li::before{content:"";position:absolute;top:0;right:0;left:calc(var(--lead) + 1vw);border-top:1px solid var(--line)}
+.row{flex:1;display:flex;align-items:center;gap:1vw;color:inherit;text-decoration:none;border-radius:16px;padding:0 .8vw;margin:0 -.8vw}
+a.row:hover{background:var(--soft)}a.row:active{background:var(--line)}
+a.row:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.lead{width:var(--lead);flex:none;display:flex;align-items:center;justify-content:space-between}
 .row-copy{flex:1}
-.row-copy strong{display:block;font-size:1.1em;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row-copy small{display:block;color:var(--muted);font-size:.92em;margin-top:.3vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.until{text-align:right;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:.2vh}
-.until .dd{font-size:1.35em;font-weight:600;letter-spacing:-.03em}
-.until small{font-size:.84em;color:var(--muted)}
-/* Fixtures */
-.match{display:grid;grid-template-columns:minmax(8.6em,.7fr) minmax(0,1.1fr) auto auto auto minmax(0,1.1fr) minmax(7.5em,auto);align-items:center;gap:.7vw;padding:1vh 0;border-bottom:1px solid var(--line)}
-.match:last-child{border:0}
-.league{font-size:.78em;font-weight:600;color:var(--muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.team-name{font-size:1.06em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team-name.home{text-align:right}
-.versus{font-size:.8em;color:var(--faint)}
-.team{width:clamp(24px,1.85vw,38px);height:clamp(24px,1.85vw,38px);border-radius:50%;display:grid;place-items:center;font-size:.6em;font-weight:700;overflow:hidden;background:var(--soft)}
+.row-copy strong{display:block;font-size:var(--l1);line-height:1.25;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-copy strong i{font-style:normal;font-weight:400;color:var(--muted);margin:0 .12em}
+.row-copy small{display:block;color:var(--muted);font-size:var(--l2);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trail{flex:none;text-align:right;white-space:nowrap}
+.trail b{display:block;font-size:var(--l1);line-height:1.25;font-weight:650;letter-spacing:-.02em}
+.trail small{display:block;font-size:var(--l2);line-height:1.3;color:var(--muted)}
+.ex-nav{margin-left:.6vw}.ex-no{font-size:.96em;color:var(--muted);min-width:2.8em;text-align:center}
+.thumb{width:var(--lead);height:min(6vh,var(--lead));border-radius:4px;flex:none;overflow:hidden;background:var(--soft)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.9)}
+.team{width:47%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:.8em;font-weight:700;overflow:hidden;background:var(--soft)}
 .team img{width:100%;height:100%;object-fit:contain}
 .team.has-img{background:none;box-shadow:none!important;overflow:visible}
 :root[data-theme="dark"] .team.has-img{background:#ececec;padding:3px;overflow:hidden}
-.when{justify-self:end;text-align:right;white-space:nowrap;font-size:.92em;color:var(--muted)}
-.when b{display:block;color:var(--ink);font-weight:600;font-size:1.02em}
-.when .now{font-weight:650;padding:.05em .45em;border-radius:2px}
-.match.soon{background:var(--soon);border-bottom-color:transparent;border-radius:4px;box-shadow:inset .28vw 0 0 var(--soon-bar);padding:1.2vh .8vw;margin:0 -.8vw}
-.match.soon .league{color:var(--ink)}.match.soon .team-name{font-weight:750}.match.soon .when b{font-size:1.35em;font-weight:700;line-height:1.15}
-.match.soon .when .now{background:var(--soon-bar);color:var(--soon-ink)}
-.match .note{grid-column:2/8;justify-self:end;color:var(--muted);font-size:.92em}
+/* Today / overnight match: filled container + bold label + text tag, so it never relies on colour alone. */
+.soon .row{background:var(--soon);margin-top:3px;margin-bottom:3px}
+.li.soon::before,.li.soon+.li::before{border-color:transparent}
+.soon .row-copy strong{font-weight:750}.soon .row-copy small,.soon .row-copy strong i{color:var(--ink)}
+.trail .now{display:inline-block;font-size:var(--l2);line-height:1.3;font-weight:650;padding:0 .45em;border-radius:4px;background:var(--soon-bar);color:var(--soon-ink)}
+.agenda .li{align-items:center;gap:.8vw;max-height:9vh}.agenda .li+.li::before{left:calc(5px + .8vw)}
+.agenda .bar{flex:none;width:5px;height:58%;border-radius:3px}
+.agenda .is-today{color:var(--ink);font-weight:650}
 /* Calendar connect modal */
 #calModal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:var(--scrim)}
 .modal{position:relative;width:min(980px,92vw);max-height:90vh;overflow:auto;border-radius:6px;padding:3.4vh 2.4vw;display:grid;grid-template-columns:1fr 1.1fr;gap:2.4vw;background:var(--modal);border:1px solid var(--line)}
@@ -164,8 +159,8 @@ body.night-mode{background:#000;color-scheme:dark;overflow:hidden}
 #nightClock{padding:20px;color:#303030;font-size:clamp(72px,11vw,210px);font-weight:250;letter-spacing:-.045em;line-height:1;border-radius:12px;-webkit-tap-highlight-color:transparent}
 #nightClock:focus-visible{outline:1px solid #383838;outline-offset:8px}
 html.cursor-idle,html.cursor-idle *{cursor:none!important}
-@media(max-width:1099px),(max-height:640px){#root{height:auto;min-height:100vh;padding:20px 16px}.grid{grid-template-columns:1fr;grid-template-rows:none}.card{min-height:360px}header{flex-direction:column;align-items:flex-start}.header-right{flex-wrap:wrap}}
-@media(max-width:640px){.cal-layout,.wx2{grid-template-columns:1fr}.agenda{border:0;padding:0}.wx-loc+.wx-loc{border:0;padding:1.6vh 0 0;border-top:1px solid var(--field-line)}.match{grid-template-columns:auto 1fr auto auto auto 1fr}.when{grid-column:1/-1;justify-self:start;text-align:left}.modal{grid-template-columns:1fr}}
+@media(max-width:1099px),(max-height:640px){#root{height:auto;min-height:100vh;padding:20px 16px}.grid{grid-template-columns:1fr;grid-template-rows:none}.card{min-height:360px}.li,.agenda .li{flex:none;max-height:none;min-height:72px}.row{padding-top:8px;padding-bottom:8px}.row-copy strong{white-space:normal}header{flex-direction:column;align-items:flex-start}.header-right{flex-wrap:wrap}}
+@media(max-width:640px){#exhibitBadge,#sportsAside{display:none}.ex-nav{margin-left:auto}.cal-layout,.wx2{grid-template-columns:1fr}.agenda{border:0;padding:0}.wx-loc+.wx-loc{border:0;padding:1.6vh 0 0;border-top:1px solid var(--field-line)}.modal{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -183,9 +178,9 @@ html.cursor-idle,html.cursor-idle *{cursor:none!important}
  </header>
  <section class="grid" id="dashboard" aria-label="대시보드">
   <article class="card field"><div class="card-head"><h2>Weather</h2><span class="aside" id="wxUpdated"></span><button type="button" class="head-btn" id="wxRefresh" title="지금 업데이트"><span id="wxSpin">↻</span> 새로고침</button></div><div class="card-body" id="weather"><p class="empty">날씨 수집 대기 중<br>연결 후 자동으로 표시됩니다.</p></div></article>
-  <article class="card"><div class="card-head"><h2 id="calTitle">Calendar</h2><span class="cal-nav"><button type="button" id="calPrev" aria-label="이전 달">‹</button><button type="button" id="calNext" aria-label="다음 달">›</button><button type="button" id="calToday" hidden>이번 달</button></span><button type="button" class="head-btn" data-open-cal="personal">캘린더 연결</button></div><div class="card-body"><div class="cal-layout"><div class="month-grid" id="monthGrid"></div><div class="agenda"><h3>다가오는 일정</h3><div id="eventList" style="display:flex;flex-direction:column;min-height:0"></div></div></div></div></article>
-  <article class="card"><div class="card-head"><h2>Exhibitions</h2><span class="aside" id="exhibitBadge"></span><span class="cal-nav ex-nav" id="exPager" hidden><button type="button" id="exPrev" aria-label="이전 전시">‹</button><span id="exPageNo" class="ex-no">1 / 1</span><button type="button" id="exNext" aria-label="다음 전시">›</button></span></div><div class="card-body"><div class="rows" id="exhibitionRows"><p class="empty">전시 목록을 불러오는 중</p></div></div></article>
-  <article class="card"><div class="card-head"><h2>Fixtures</h2><span class="aside" id="sportsAside">14일 · KST</span><span class="cal-nav ex-nav" id="spPager" hidden><button type="button" id="spPrev" aria-label="이전 경기">‹</button><span id="spPageNo" class="ex-no">1 / 1</span><button type="button" id="spNext" aria-label="다음 경기">›</button></span><button type="button" class="head-btn" data-open-cal="sports">추가</button></div><div class="card-body"><div class="rows" id="sportsRows"></div></div></article>
+  <article class="card"><div class="card-head"><h2 id="calTitle">Calendar</h2><span class="cal-nav"><button type="button" id="calPrev" aria-label="이전 달">‹</button><button type="button" id="calNext" aria-label="다음 달">›</button><button type="button" id="calToday" hidden>이번 달</button></span><button type="button" class="head-btn" data-open-cal="personal">캘린더 연결</button></div><div class="card-body"><div class="cal-layout"><div class="month-grid" id="monthGrid"></div><div class="agenda"><h3>다가오는 일정</h3><div class="agenda-list" role="list" aria-label="다가오는 일정" id="eventList"></div></div></div></div></article>
+  <article class="card"><div class="card-head"><h2>Exhibitions</h2><span class="aside" id="exhibitBadge"></span><span class="cal-nav ex-nav" id="exPager" hidden><button type="button" id="exPrev" aria-label="이전 전시">‹</button><span id="exPageNo" class="ex-no">1 / 1</span><button type="button" id="exNext" aria-label="다음 전시">›</button></span></div><div class="card-body"><div class="rows" id="exhibitionRows" role="list" aria-label="전시 목록"><p class="empty">전시 목록을 불러오는 중</p></div></div></article>
+  <article class="card"><div class="card-head"><h2>Fixtures</h2><span class="aside" id="sportsAside">14일 · KST</span><span class="cal-nav ex-nav" id="spPager" hidden><button type="button" id="spPrev" aria-label="이전 경기">‹</button><span id="spPageNo" class="ex-no">1 / 1</span><button type="button" id="spNext" aria-label="다음 경기">›</button></span><button type="button" class="head-btn" data-open-cal="sports">추가</button></div><div class="card-body"><div class="rows" id="sportsRows" role="list" aria-label="경기 목록"></div></div></article>
  </section>
  <footer class="footer"><span id="dataStatus">캐시 확인 중</span><span id="wakeStatus">화면 유지 확인 중</span></footer>
 </main>
@@ -405,7 +400,7 @@ function renderCalendar(){const now=kstDate(),base=new Date(Date.UTC(now.getUTCF
  $('monthGrid').innerHTML=html;
  const upcoming=events.filter(e=>Math.max(Date.parse(e.end),Date.parse(e.start))>=Date.now()).slice(0,4);
  $('eventList').innerHTML=upcoming.length?upcoming.map(e=>{const ms=Date.parse(e.start),c=safeColor(e.color),k=e.all_day?e.start.slice(0,10):dayKey(new Date(ms)),label=k===today?'오늘':mdw(ms);
-  return `<div class="event"><span class="d${k===today?' is-today':''}"><i style="background:${c}"></i>${esc(label)}</span><span class="t">${e.all_day?'종일':esc(hm(ms))}</span><span class="n" title="${esc(e.title)}">${esc(e.title)}</span></div>`}).join('')
+  return `<div class="li" role="listitem"><i class="bar" style="background:${c}"></i><div class="row-copy"><strong title="${esc(e.title)}">${esc(e.title)}</strong><small${k===today?' class="is-today"':''}>${esc(label)} · ${e.all_day?'종일':esc(hm(ms))}</small></div></div>`}).join('')
   :`<p class="empty">${PUBLIC_MODE&&data&&data.calendar&&data.calendar.locked&&!data.calendar.unlocked?'내 일정이 잠겨 있습니다 · 위의 「캘린더 잠김」을 눌러 GitHub로 잠금 해제하세요.':data&&data.calendar&&data.calendar.synced?'다가오는 일정이 없습니다.':PUBLIC_MODE?(data&&data.calendar&&data.calendar.locked?'내 일정이 잠겨 있습니다 · 위의 「캘린더 잠김」을 눌러 GitHub로 잠금 해제하세요.':'내 일정이 아직 연결되지 않았습니다 · 위의 캘린더 상태를 눌러 방법을 확인하세요.'):'캘린더를 연결해 보세요.'}</p>`}
 const TONES={violet:'#9b6cf0',blue:'#2f9be8',peach:'#f0902a',green:'#22a463'};
 // Exhibitions: 4 per page, pages turn every 12 s (one timer, no animation). Tap ‹ › to turn by hand.
@@ -414,15 +409,20 @@ let exRows=[],exPage=0,exTimer=null;
 function exImg(r){const src=safeImage(r.image)||(PUBLIC_MODE&&EX_HOSTS.test(r.image_url||'')?r.image_url:'');return src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" loading="lazy">`:''}
 // Split a list into pages whose sizes differ by at most one (16 at 5 per page → 4·4·4·4, never 5·5·5·1).
 function evenPages(list,per){const n=Math.max(1,Math.ceil(list.length/per)),base=Math.floor(list.length/n),extra=list.length%n;let at=0;return Array.from({length:n},(_,i)=>list.slice(at,at+=base+(i<extra?1:0)))}
-function drawExhibitions(){const parts=evenPages(exRows,EX_PER),pages=parts.length;exPage=((exPage%pages)+pages)%pages;
+// Hold the page while someone is pointing at or tabbing through a list; a parked cursor lets go after 60 s.
+let lastInput=0;['mousemove','keydown','pointerdown'].forEach(t=>document.addEventListener(t,()=>{lastInput=Date.now()},{passive:true}));
+function listBusy(id){const box=$(id);return Date.now()-lastInput<60000&&(box.matches(':hover')||!!box.querySelector(':focus-visible'))}
+$('exhibitionRows').addEventListener('keydown',e=>{const step={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(!step)return;const all=[...e.currentTarget.querySelectorAll('a.row')],i=all.indexOf(document.activeElement);if(i<0)return;e.preventDefault();all[(i+step+all.length)%all.length].focus()});
+function drawExhibitions(){const focused=[...$('exhibitionRows').querySelectorAll('a.row')].indexOf(document.activeElement);const parts=evenPages(exRows,EX_PER),pages=parts.length;exPage=((exPage%pages)+pages)%pages;
  const venues=new Set(exRows.map(r=>r.museum.split(' ')[0])).size;
  $('exhibitBadge').textContent=exRows.some(r=>r.sample)?'샘플':exRows.length?`${venues}곳 · ${exRows.length}개 전시`:'';
  $('exPager').hidden=pages<2;$('exPageNo').textContent=`${exPage+1} / ${pages}`;
  $('exhibitionRows').innerHTML=parts[exPage].map(r=>{const pal=TONES[r.palette]?r.palette:'blue',n=ddayN(r.end);
-  const body=`<div class="thumb ${pal}">${exImg(r)}</div><div class="row-copy"><strong title="${esc(r.title)}">${esc(r.title)}</strong><small>${esc(r.museum)}</small></div><span class="until"><span class="dd">${n<0?'종료':n===0?'오늘까지':'D-'+n}</span><small>${esc(r.end.slice(5).replace('-','.'))}까지</small></span>`;
-  return /^https:\/\//.test(r.link||'')?`<a class="row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${body}</a>`:`<div class="row">${body}</div>`}).join('')||'<p class="empty">표시할 전시가 없습니다.</p>';
- $('exhibitionRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.remove(),{once:true}))}
-function exTurn(step){exPage+=step;drawExhibitions();clearInterval(exTimer);exTimer=setInterval(()=>{if(!nightMode&&!document.hidden){exPage++;drawExhibitions()}},12000)}
+  const body=`<div class="thumb ${pal}">${exImg(r)}</div><div class="row-copy"><strong title="${esc(r.title)}">${esc(r.title)}</strong><small>${esc(r.museum)}</small></div><span class="trail"><b>${n<0?'종료':n===0?'오늘까지':'D-'+n}</b><small>${esc(r.end.slice(5).replace('-','.'))}까지</small></span>`;
+  return `<div class="li" role="listitem">${/^https:\/\//.test(r.link||'')?`<a class="row" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${body}</a>`:`<div class="row">${body}</div>`}</div>`}).join('')||'<p class="empty">표시할 전시가 없습니다.</p>';
+ $('exhibitionRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.remove(),{once:true}));
+ if(focused>=0){const again=$('exhibitionRows').querySelectorAll('a.row')[focused];if(again)again.focus()}}
+function exTurn(step){exPage+=step;drawExhibitions();clearInterval(exTimer);exTimer=setInterval(()=>{if(!nightMode&&!document.hidden&&!listBusy('exhibitionRows')){exPage++;drawExhibitions()}},12000)}
 function renderExhibitions(rows=[]){const key=rows.map(r=>r.title).join('|');if(key!==exRows.map(r=>r.title).join('|'))exPage=0;exRows=rows;exTurn(0)}
 // Exact feed team names → trusted local filenames in logos/. Extend aliases as needed.
 const TEAM_LOGOS={
@@ -444,12 +444,12 @@ function soonLabel(ms){const n=ddayN(dayKey(new Date(ms))),dawn=kstDate(ms).getU
 function renderSports(){const sports=data&&data.sports,now=Date.now(),end=now+14*86400000;
  const seen=new Set(),events=sports?sports.events.filter(e=>Date.parse(e.start)>=now&&Date.parse(e.start)<end).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)).filter(e=>{const k=e.start+'|'+cleanTitle(e.title).toLowerCase().split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/).slice(0,2).map(x=>x.replace(/\b(fc|cf|afc)\b/g,'').trim()).sort().join('/');if(seen.has(k))return false;seen.add(k);return true}).slice(0,SP_PER*6):[];
  const parts=evenPages(events,SP_PER),pages=parts.length;spPage=((spPage%pages)+pages)%pages;$('spPager').hidden=pages<2;$('spPageNo').textContent=`${spPage+1} / ${pages}`;
- clearTimeout(spTimer);if(pages>1&&!nightMode)spTimer=setTimeout(()=>{if(nightMode)return;if(!document.hidden)spPage++;renderSports()},12000);
+ clearTimeout(spTimer);if(pages>1&&!nightMode)spTimer=setTimeout(()=>{if(nightMode)return;if(!document.hidden&&!listBusy('sportsRows'))spPage++;renderSports()},12000);
  let html=parts[spPage].map(e=>{const clean=cleanTitle(e.title),teams=/FORMULA|F1|MOTO|GOLF|TENNIS/i.test(e.calendar)?[clean]:clean.split(/\s+(?:vs\.?|v\.?|@|[-–|])\s+/i).slice(0,2),ms=Date.parse(e.start),n=ddayN(dayKey(new Date(ms)));
-  const mid=teams.length>1?`<span class="team-name home" title="${esc(teams[0])}">${esc(teams[0])}</span>${logo(teams[0])}<span class="versus">vs</span>${logo(teams[1])}<span class="team-name" title="${esc(teams[1])}">${esc(teams[1])}</span>`:`<span class="team-name" style="grid-column:2/7" title="${esc(e.title)}">${esc(clean)}</span>`;
-  const lg=e.league||e.calendar;const soon=soonLabel(ms);return `<div class="match${soon?' soon':''}"><span class="league" title="${esc(lg)} · ${esc(e.calendar)}">${esc(lg)}</span>${mid}<span class="when"><b>${esc(hm(ms))}</b>${soon?`<span class="now">${soon}</span>`:esc(mdw(ms))+' · D-'+n}</span></div>`}).join('');
+  const lg=e.league||e.calendar,soon=soonLabel(ms),pair=teams.length>1,name=pair?`${esc(teams[0])} <i>vs</i> ${esc(teams[1])}`:esc(clean);
+  return `<div class="li${soon?' soon':''}" role="listitem"><div class="row"><span class="lead">${pair?logo(teams[0])+logo(teams[1]):logo(lg)}</span><div class="row-copy"><strong title="${esc(pair?teams.join(' vs '):e.title)}">${name}</strong><small title="${esc(e.calendar)}">${esc(lg)}</small></div><span class="trail"><b>${esc(hm(ms))}</b>${soon?`<span class="now">${soon}</span>`:`<small>${esc(mdw(ms))} · D-${n}</small>`}</span></div></div>`}).join('');
  if(sports){const shown=new Set(events.map(e=>e.league||e.calendar)),quiet=[];for(const src of sports.sources){const lg=src.league||src.name;if(events.some(e=>e.calendar===src.name)||shown.has(lg))continue;shown.add(lg);quiet.push({...src,name:lg})}
-  html+=quiet.slice(0,Math.max(0,5-events.length)).map(s=>`<div class="match"><span class="league">${esc(s.name)}</span><span class="note">${s.ok===false?'수집 오류 · 이전 일정 유지':s.configured?'비시즌 안내 · 14일 내 경기 없음':'캘린더 미연동'}</span></div>`).join('')}
+  html+=quiet.slice(0,Math.max(0,5-events.length)).map(s=>`<div class="li" role="listitem"><div class="row"><span class="lead">${logo(s.name)}</span><div class="row-copy"><strong>${esc(s.name)}</strong><small>${s.ok===false?'수집 오류 · 이전 일정 유지':s.configured?'비시즌 안내 · 14일 내 경기 없음':'캘린더 미연동'}</small></div></div></div>`).join('')}
  if(sports){const soonN=events.filter(e=>soonLabel(Date.parse(e.start))).length;$('sportsAside').textContent=(soonN?`오늘·새벽 ${soonN}경기 · `:'')+`14일간 ${events.length}경기 · KST`}
  $('sportsRows').innerHTML=html||'<p class="empty">다음 경기를 기다리는 시간.<br><span class="tiny">연결된 스포츠 캘린더의 14일 이내 경기를 표시합니다.</span></p>';
  $('sportsRows').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>img.replaceWith(document.createTextNode(img.dataset.initials)),{once:true}))}
