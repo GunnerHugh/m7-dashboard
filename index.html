@@ -457,6 +457,21 @@ document.addEventListener('mousemove',()=>{lastMouseMove=Date.now();document.doc
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCursorIdle()});checkCursorIdle();
 // Burn-in: shift the root by 1–2px every 5 minutes (no animation).
 let shift=0;const offsets=[[0,0],[1,1],[-1,1],[-1,-1],[1,-1],[0,2],[2,0],[0,-2],[-2,0]];setInterval(()=>{shift=(shift+1)%offsets.length;const [x,y]=offsets[shift];$('root').style.transform=`translate(${x}px,${y}px)`;$('nightClock').style.transform=`translate(${x}px,${y}px)`},300000);
+// New version: compare the published page with the one running here, and reload when they differ.
+// The same version is never reloaded twice within 30 minutes, so a stale CDN copy cannot cause a loop.
+const VERSION_CHECK_MS=10*60000;let versionBase=null,versionBusy=false;
+const PAGE_PARTS=[...document.querySelectorAll('style,script:not([src])')].map(e=>e.textContent);
+function textHash(t){let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return (h>>>0).toString(36)+'-'+t.length}
+async function checkVersion(){if(versionBusy||nightMode||document.hidden||!$('calModal').hidden)return;versionBusy=true;
+ try{const r=await fetch(location.pathname,{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined});if(!r.ok)return;
+  const html=await r.text();if(!html.includes('id="nightScreen"')||!html.trimEnd().endsWith('</html>'))return;   // error page or cut-off download
+  const hash=textHash(html),same=PAGE_PARTS.every(t=>html.includes(t))&&(versionBase===null||versionBase===hash);if(same){versionBase=hash;return}
+  let last={};try{last=JSON.parse(store.get('m7-reload','{}'))||{}}catch(e){}
+  if(last.hash===hash&&Date.now()-last.at<30*60000)return;
+  store.set('m7-reload',JSON.stringify({hash,at:Date.now()}));if(JSON.parse(store.get('m7-reload','{}')).hash!==hash||nightMode||!$('calModal').hidden)return;
+  await fetch(location.href,{cache:'reload'}).catch(()=>{});location.reload()}
+ catch(e){}finally{versionBusy=false}}
+setTimeout(checkVersion,30000);setInterval(checkVersion,VERSION_CHECK_MS);
 applyTheme();runClock();requestWake();if(!nightMode)loadData();setInterval(()=>{if(!document.hidden&&!nightMode)loadData()},60000);
 setInterval(()=>{if(!document.hidden&&!nightMode&&data){renderSports();renderCalendar()}},300000);
 </script>
